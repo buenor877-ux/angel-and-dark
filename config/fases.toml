@@ -4,13 +4,135 @@
 [01_floresta]
 nome = "Floresta"
 
+# ---------------------------------------------------------------------------------
+# Fundo em camadas (parallax). Veja jogo/fases/fundo.py.
+# Tudo é desenhado UMA vez quando a fase carrega; no jogo, só se carimba o pronto.
+# ---------------------------------------------------------------------------------
 [01_floresta.fundo]
 imagem = "assets/cenarios/01_floresta/kenney_fundos.png"
 tamanho_bloco = 24               # blocos da folha de fundos da Kenney
-escala = 3                       # 24 px viram 72 px na tela
-faixa = [14, 15, 14, 14, 15]     # morros e árvores, repetidos na horizontal
-ceu = 6                          # bloco de onde sai a cor do céu
-base = 22                        # bloco de onde sai a cor abaixo dos morros
-fator_x = 0.3                    # fundo anda 30% do que a câmera anda
-fator_y = 0.15                   # na vertical, quase não mexe
-altura_horizonte = 0.72          # onde fica o pé dos morros na tela (0 = topo, 1 = base)
+cor_nevoa = [206, 230, 234]      # a cor do "ar": o que está longe puxa para ela
+
+[01_floresta.fundo.ceu]
+cor_topo = [140, 196, 216]       # azul no alto
+cor_horizonte = [214, 236, 232]  # quase branco perto do horizonte
+faixas = 10                      # degradê em degraus, com cara de pixel art
+altura = 0.62                    # até onde vai o degradê (0 = topo, 1 = base da tela)
+
+# Cada [[...camadas]] é uma camada. A ordem é a do desenho: do fundo para a frente.
+# Campos comuns:
+#   tipo     = blocos | nuvens | raios | troncos | copa | particulas
+#   fator_x  = quanto anda na horizontal em relação à câmera (fundo menor, frente maior)
+#   fator_y  = o mesmo na vertical (quase nada no fundo)
+#   altura   = onde fica o pé da camada na tela (ou o alto, nas que penduram de cima)
+#   nevoa    = 0 a 1: quanto a cor some na névoa (fundo mais, frente menos)
+#   cor      = a cor "pura", antes da névoa
+
+[[01_floresta.fundo.camadas]]
+nome = "nuvens"
+tipo = "nuvens"
+fator_x = 0.03
+fator_y = 0.01
+vento = 6                        # px por segundo: andam sozinhas, bem devagar
+altura = 0.34
+cor = [244, 250, 248]
+escala = 3
+largura = 1440                   # a faixa se repete a cada 1440 px
+quantidade = 5
+semente = 3                      # muda o sorteio do desenho (mesmo número = mesmo desenho)
+
+[[01_floresta.fundo.camadas]]
+nome = "montanhas"
+tipo = "blocos"
+blocos = [12, -12, 12, 12, -12]  # morro em zigue-zague da Kenney (negativo = espelhado)
+parte = "frente"                 # só a silhueta escura do bloco
+escala = 4
+fator_x = 0.06
+fator_y = 0.03
+altura = 0.50
+cor = [112, 150, 172]
+nevoa = 0.62
+
+[[01_floresta.fundo.camadas]]
+nome = "raios de luz"
+tipo = "raios"
+fator_x = 0.16
+fator_y = 0.08
+altura = 0.0                     # pendurados no alto da tela
+cor = [250, 252, 228]
+escala = 3
+largura = 1920
+quantidade = 4
+grossura = [10, 22]              # em "pixels grandes" (x3)
+inclinacao = 0.45
+intensidade = 0.22               # 0.5 = metade dos pixels pintados lá em cima
+comprimento = 0.75               # até 75% da altura da tela
+semente = 7
+
+[[01_floresta.fundo.camadas]]
+nome = "árvores distantes"
+tipo = "blocos"
+blocos = [15, 14, -15, 15, -14]  # moitas e árvores do tema verde
+parte = "tudo"
+escala = 3
+fator_x = 0.22
+fator_y = 0.10
+altura = 0.68
+cor = [78, 146, 128]
+nevoa = 0.50
+
+[[01_floresta.fundo.camadas]]
+nome = "mata do meio"
+tipo = "troncos"
+fator_x = 0.30
+fator_y = 0.14
+altura = 0.76
+cor = [104, 136, 136]
+cor_copa = [88, 150, 136]
+nevoa = 0.40
+escala = 3
+largura = 1440
+altura_faixa = 360
+quantidade = 10
+grossura = [2, 4]
+semente = 23
+
+[[01_floresta.fundo.camadas]]
+nome = "mata perto"
+tipo = "troncos"
+fator_x = 0.40
+fator_y = 0.18
+altura = 0.84
+cor = [92, 118, 112]             # troncos: cinza-esverdeado, sem competir com o marrom da fase
+cor_copa = [72, 140, 118]
+nevoa = 0.28
+escala = 3
+largura = 1680
+altura_faixa = 420
+quantidade = 9
+grossura = [4, 7]
+semente = 11
+
+[[01_floresta.fundo.camadas]]
+nome = "copa"
+tipo = "copa"
+fator_x = 0.55
+fator_y = 0.06
+altura = 0.0
+cor = [60, 120, 104]
+nevoa = 0.18
+escala = 3
+largura = 1200
+altura_faixa = 66
+semente = 5
+
+[[01_floresta.fundo.camadas]]
+nome = "pólen"
+tipo = "particulas"
+fator_x = 0.65
+fator_y = 0.20
+cor = [250, 250, 222]
+tamanho = 3
+quantidade = 18
+faixa_altura = [0.15, 0.75]
+semente = 2
