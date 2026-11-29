@@ -3,6 +3,7 @@
 - Levou dano: perde 1 coração, fica piscando e invulnerável por um tempo.
 - Zerou os corações (ou caiu num buraco): perde 1 vida e volta ao checkpoint.
 - Perdeu todas as vidas: fim de jogo.
+- Juntou 100 orbes: ganha 1 vida (quem conta as orbes é o Placar).
 
 Esta classe só guarda números e cronômetros; não desenha nem mexe no personagem.
 """
@@ -53,6 +54,10 @@ class Vida:
         self.vidas -= 1
         self.recuperar()
         return self.vidas > 0
+
+    def ganhar_vida(self) -> None:
+        """Vida extra (100 orbes)."""
+        self.vidas += 1
 
     def recuperar(self) -> None:
         self.coracoes = self.max_coracoes

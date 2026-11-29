@@ -15,6 +15,11 @@ Combinado com o mapa:
   território dele: quem anda no chão fica com os pés no fundo do retângulo e vai
   até as pontas; a vespa voa dentro dele. Propriedades do objeto (ex.: olhando =
   "direita") chegam ao inimigo.
+- orbes, na mesma camada "objetos": um ponto (ou bloco) "orbe" é uma orbe só;
+  uma linha (polilinha) "orbes" com a propriedade `quantidade` espalha essa
+  quantidade de orbes por igual ao longo da linha, da primeira à última ponta.
+  Assim uma fileira ou um arco de orbes é UM objeto no Tiled, fácil de mover;
+- objeto-bloco "secreto": um item secreto (a imagem do bloco é a do jogo).
 """
 
 from pathlib import Path
@@ -22,7 +27,7 @@ from pathlib import Path
 import pygame
 import pytmx
 
-from jogo.fases.fase import Checkpoint, Fase, LugarInimigo
+from jogo.fases.fase import Checkpoint, Fase, LugarInimigo, LugarSecreto
 
 TIPOS_INIMIGO = {"javali", "planta", "vespa"}  # nomes de objeto que viram inimigo
 
@@ -85,6 +90,8 @@ def carregar(nome: str, escala: int) -> Fase:
     inicio = chegada = None
     checkpoints = []
     inimigos = []
+    orbes = []
+    secretos = []
     for o in mapa.get_layer_by_name("objetos"):
         if o.name == "inicio":
             inicio = (round(o.x * escala), round(o.y * escala))
@@ -95,6 +102,14 @@ def carregar(nome: str, escala: int) -> Fase:
             checkpoints.append(Checkpoint(_escalar(o, escala), img))
         elif o.name in TIPOS_INIMIGO:
             inimigos.append(LugarInimigo(o.name, _escalar(o, escala), dict(o.properties)))
+        elif o.name == "orbe":
+            orbes.append(_escalar(o, escala).center)
+        elif o.name == "orbes":
+            pontos = [(p.x * escala, p.y * escala) for p in o.points]
+            orbes.extend(espalhar(pontos, int(o.properties.get("quantidade", 2))))
+        elif o.name == "secreto":
+            img = o.image and pygame.transform.scale(o.image, (tam, tam))
+            secretos.append(LugarSecreto(_escalar(o, escala), img))
     if inicio is None or chegada is None:
         raise ValueError(f"{nome}.tmx precisa dos objetos 'inicio' e 'chegada'")
 
@@ -108,6 +123,8 @@ def carregar(nome: str, escala: int) -> Fase:
         perigos=perigos,
         checkpoints=checkpoints,
         inimigos=inimigos,
+        orbes=orbes,
+        secretos=secretos,
         desenho=desenho,
         desenho_frente=desenho_frente,
         nome=mapa.properties.get("nome", nome),
@@ -121,6 +138,29 @@ def _escalar(objeto, escala: int) -> pygame.Rect:
         round(objeto.width * escala),
         round(objeto.height * escala),
     )
+
+
+def espalhar(pontos: list[tuple[float, float]], quantidade: int) -> list[tuple[int, int]]:
+    """`quantidade` posições à mesma distância umas das outras ao longo da linha.
+
+    A primeira fica na primeira ponta e a última na última ponta.
+    """
+    trechos = list(zip(pontos, pontos[1:], strict=False))
+    comprimentos = [((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2) ** 0.5 for a, b in trechos]
+    total = sum(comprimentos)
+    if quantidade == 1 or total == 0:
+        return [(round(pontos[0][0]), round(pontos[0][1]))] * quantidade
+    resultado = []
+    for i in range(quantidade):
+        falta = total * i / (quantidade - 1)  # quanto andar desde a primeira ponta
+        for n, ((a, b), comp) in enumerate(zip(trechos, comprimentos, strict=True)):
+            ultimo = n == len(trechos) - 1
+            if falta <= comp or ultimo:  # o ponto cai neste trecho
+                t = min(1.0, falta / comp) if comp else 0.0
+                resultado.append((round(a[0] + (b[0] - a[0]) * t), round(a[1] + (b[1] - a[1]) * t)))
+                break
+            falta -= comp
+    return resultado
 
 
 def _area_de_dano(x: int, y: int, tam: int, altura_dano: float) -> pygame.Rect:

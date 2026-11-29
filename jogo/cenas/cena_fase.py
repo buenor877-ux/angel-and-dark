@@ -1,4 +1,11 @@
-"""Cena de uma fase: personagem, inimigos, projéteis, câmera, fundo, perigos, vidas e chegada."""
+"""Cena de uma fase: personagem, inimigos, projéteis, orbes, secretos, câmera, fundo e chegada.
+
+Regra das orbes e dos secretos ao morrer (Parte 9):
+- perder uma vida e voltar ao checkpoint NÃO devolve nada: o que foi pego continua
+  pego, e o contador continua igual. A punição já é a vida perdida;
+- Game Over recomeça a fase do zero (cena nova): todas as orbes e secretos voltam,
+  e o placar da fase volta a 0, como as vidas voltam a 3.
+"""
 
 from enum import Enum
 
@@ -6,6 +13,9 @@ import pygame
 
 from jogo import inimigos
 from jogo.cenas.cena import Cena
+from jogo.coletaveis.efeitos import Aviso, Estalo
+from jogo.coletaveis.itens import Orbe, Secreto, desenhar_orbe
+from jogo.coletaveis.placar import Placar
 from jogo.fases import carregador_fases
 from jogo.fases.camera import Camera
 from jogo.fases.fundo import Fundo
@@ -44,11 +54,27 @@ class CenaFase(Cena):
         cam_y_max = self.fase.altura - tela[1]
         self.fundo = Fundo(cfg_fase["fundo"], tela, cam_y_max) if "fundo" in cfg_fase else None
         self.titulo = cfg_fase.get("nome", self.fase.nome or nome_fase)
-        self.hud = Hud(jogo.cfg["hud"], self.cores)
+        self._criar_coletaveis()
+        self.hud = Hud(jogo.cfg["hud"], self.cores, self.imagem_orbe)
 
         self.estado = EstadoFase.JOGANDO
         self.tempo_mensagem = 0.0
         self.fonte_grande = pygame.font.Font(None, 64)
+        self.fonte_resumo = pygame.font.Font(None, 36)
+        self.tempo = 0.0  # relógio da cena: balanço das orbes e brilho dos secretos
+
+    def _criar_coletaveis(self) -> None:
+        self.cfg_coletaveis = config.carregar("coletaveis")
+        cfg_orbe = self.cfg_coletaveis["orbe"]
+        self.imagem_orbe = desenhar_orbe(cfg_orbe)
+        self.orbes = [Orbe(c, cfg_orbe, self.imagem_orbe) for c in self.fase.orbes]
+        self.secretos = [
+            Secreto(n, lugar.area, self.cfg_coletaveis["secreto"], lugar.imagem)
+            for n, lugar in enumerate(self.fase.secretos, start=1)
+        ]
+        self.placar = Placar(cfg_orbe["por_vida"], len(self.orbes), len(self.secretos))
+        self.efeitos = []  # estalos e avisos que estão na tela agora
+        self.fonte_aviso = pygame.font.Font(None, 30)
 
     # ---------- regras ----------
 
@@ -65,6 +91,7 @@ class CenaFase(Cena):
             for inimigo in self.inimigos:  # voltam todos, até os derrotados
                 inimigo.reiniciar()
             self.projeteis.clear()  # recomeça o trecho sem semente no ar
+            # Orbes e secretos já pegos continuam pegos (veja o topo do arquivo).
         else:
             self.estado = EstadoFase.FIM_DE_JOGO
 
@@ -73,8 +100,12 @@ class CenaFase(Cena):
             self.jogo.ir_para_escolha(type(self.personagem))
             return
 
+        self.tempo += dt
         if self.fundo:
             self.fundo.atualizar(dt)  # nuvens e pólen andam sozinhos, até na mensagem final
+        for efeito in self.efeitos:
+            efeito.atualizar(dt)
+        self.efeitos = [e for e in self.efeitos if e.ativo]
 
         if self.estado != EstadoFase.JOGANDO:
             antes = self.tempo_mensagem
@@ -93,6 +124,7 @@ class CenaFase(Cena):
         self.fase.ativar_checkpoints(p.rect)
         self._inimigos(dt, pes_antes)
         self._projeteis(dt)
+        self._coletar()
 
         perigo = self.fase.perigo_tocado(p.rect)
         if perigo is not None:
@@ -130,6 +162,32 @@ class CenaFase(Cena):
                 p.levar_dano(projetil.rect.centerx)
         self.projeteis = [pr for pr in self.projeteis if pr.ativo]
 
+    def _coletar(self) -> None:
+        """Pega as orbes e os secretos que o personagem está tocando."""
+        p = self.personagem
+        cfg = self.cfg_coletaveis
+        for orbe in self.orbes:
+            if orbe.coletado or not orbe.rect.colliderect(p.rect):
+                continue
+            orbe.coletado = True
+            self.efeitos.append(Estalo(orbe.rect.center, cfg["orbe"]["efeito"]))
+            if self.placar.pegar_orbe():
+                p.vida.ganhar_vida()
+                self._avisar("+1 VIDA!", cfg["aviso"]["cor_vida"])
+        for secreto in self.secretos:
+            if secreto.coletado or not secreto.rect.colliderect(p.rect):
+                continue
+            secreto.coletado = True
+            self.placar.pegar_secreto()
+            self.efeitos.append(Estalo(secreto.rect.center, cfg["secreto"]["efeito"]))
+            total = self.placar.total_secretos
+            self._avisar(f"Secreto {self.placar.secretos}/{total}!", cfg["aviso"]["cor_secreto"])
+
+    def _avisar(self, texto: str, cor) -> None:
+        pos = (self.personagem.rect.centerx, self.personagem.rect.top - 6)
+        aviso = Aviso(texto, pos, tuple(cor), self.cfg_coletaveis["aviso"], self.fonte_aviso)
+        self.efeitos.append(aviso)
+
     # ---------- desenho ----------
 
     def desenhar(self, tela: pygame.Surface) -> None:
@@ -138,16 +196,25 @@ class CenaFase(Cena):
         else:
             tela.fill(self.cores["fundo"])
         self.fase.desenhar(tela, self.cores, self.camera)
+        self._desenhar_coletaveis(tela)
         for inimigo in self.inimigos:
             inimigo.desenhar(tela, self.camera)
         for projetil in self.projeteis:
             projetil.desenhar(tela, self.camera)
         self.personagem.desenhar(tela, self.camera)
-        self.fase.desenhar_frente(tela, self.camera)
+        self.fase.desenhar_frente(tela, self.camera)  # água e folhagem (escondem secretos)
+        for secreto in self.secretos:
+            secreto.desenhar_brilho(tela, self.camera, self.tempo)
+        for efeito in self.efeitos:
+            efeito.desenhar(tela, self.camera)
 
         # O HUD fica fixo na tela: não usa a câmera.
         self.hud.desenhar(
-            tela, self.personagem.vida, f"{self.titulo} - {self.personagem.nome}", AJUDA
+            tela,
+            self.personagem.vida,
+            f"{self.titulo} - {self.personagem.nome}",
+            AJUDA,
+            self.placar,
         )
 
         mensagens = {EstadoFase.CONCLUIDA: "Fase concluída!", EstadoFase.FIM_DE_JOGO: "Game Over"}
@@ -155,4 +222,21 @@ class CenaFase(Cena):
             imagem = self.fonte_grande.render(
                 mensagens[self.estado], True, self.cores["destaque"], self.cores["caixa"]
             )
-            tela.blit(imagem, imagem.get_rect(center=tela.get_rect().center))
+            centro = tela.get_rect().center
+            tela.blit(imagem, imagem.get_rect(center=centro))
+            if self.estado == EstadoFase.CONCLUIDA:  # o que foi achado nesta fase
+                resumo = self.fonte_resumo.render(
+                    self.placar.resumo, True, self.cores["texto_fase"], self.cores["caixa"]
+                )
+                tela.blit(
+                    resumo,
+                    resumo.get_rect(midtop=(centro[0], imagem.get_rect(center=centro).bottom + 12)),
+                )
+
+    def _desenhar_coletaveis(self, tela: pygame.Surface) -> None:
+        """Só desenha o que está perto da tela (a fase tem 100 orbes)."""
+        visivel = pygame.Rect(round(self.camera.x), round(self.camera.y), *tela.get_size())
+        visivel.inflate_ip(80, 80)
+        for item in (*self.orbes, *self.secretos):
+            if visivel.colliderect(item.rect):
+                item.desenhar(tela, self.camera, self.tempo)

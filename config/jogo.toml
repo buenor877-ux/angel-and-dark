@@ -34,3 +34,4 @@ tamanho_bloco = 18
 escala = 2
 coracao_cheio = 44               # blocos da folha da Kenney
 coracao_vazio = 46
+secreto = 67                     # o diamante azul: cinza enquanto não foi achado
