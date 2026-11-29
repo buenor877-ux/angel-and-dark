@@ -24,6 +24,8 @@ from jogo.coletaveis.placar import Placar
 from jogo.fases import carregador_fases
 from jogo.fases.camera import Camera
 from jogo.fases.fundo import Fundo
+from jogo.inimigos import chefes
+from jogo.inimigos.chefes import EstadoChefe
 from jogo.interface.hud import Hud
 from jogo.nucleo import config
 from jogo.nucleo.controles import ler_comandos
@@ -69,6 +71,8 @@ class CenaFase(Cena):
         self.titulo = cfg_fase.get("nome", self.fase.nome or nome_fase)
         self._criar_coletaveis()
         self._criar_cenario()
+        lugar = self.fase.chefe
+        self.chefe = chefes.criar(lugar.tipo, lugar.area) if lugar else None
         self.hud = Hud(jogo.cfg["hud"], self.cores, self.imagem_orbe)
 
         self.estado = EstadoFase.JOGANDO
@@ -116,6 +120,8 @@ class CenaFase(Cena):
                 peca.reiniciar()
             self.projeteis.clear()  # recomeça o trecho sem semente no ar
             self.golpes.clear()
+            if self.chefe is not None and not self.chefe.purificada:
+                self.chefe.reiniciar()  # a luta recomeça do zero (a arena abre de novo)
             # Orbes e secretos já pegos continuam pegos (veja o topo do arquivo).
         else:
             self.estado = EstadoFase.FIM_DE_JOGO
@@ -147,9 +153,10 @@ class CenaFase(Cena):
         pes_antes = p.rect.bottom  # para saber se ele veio de cima ao encostar num inimigo
         self._cenario(dt)
         galhos = self.fase.galhos + [g.rect for g in self.galhos_podres if g.firme]
-        p.atualizar(dt, ler_comandos(eventos), self.fase.solidos, galhos, self.cipos)
+        p.atualizar(dt, ler_comandos(eventos), self.solidos, galhos, self.cipos)
         self.fase.ativar_checkpoints(p.rect)
         self._inimigos(dt, pes_antes)
+        self._chefe(dt)
         self._projeteis(dt)
         self._golpes(dt)
         self._coletar()
@@ -160,10 +167,63 @@ class CenaFase(Cena):
 
         if self.fase.caiu_para_fora(p.rect) or p.vida.sem_coracoes:
             self._perder_vida()
-        elif self.fase.chegou(p.rect):
+        elif self.fase.chegou(p.rect) and (self.chefe is None or self.chefe.purificada):
             self.estado = EstadoFase.CONCLUIDA
         else:
+            x_antes = self.camera.x
             self.camera.atualizar(dt, p.rect, p.olhando, p.no_chao)
+            if self.arena_fechada:  # na luta, a câmera não segue o jogador: mostra a arena
+                self.camera.x = x_antes
+                self._enquadrar_arena(dt)
+
+    # ---------- sub-chefe (Parte 13) ----------
+
+    @property
+    def _chefe_quieto(self) -> bool:
+        """Antes da luta (dormindo) ou depois (purificada): sem barra de vida."""
+        return self.chefe.estado in (EstadoChefe.DORMINDO, EstadoChefe.PURIFICADA)
+
+    @property
+    def arena_fechada(self) -> bool:
+        return self.chefe is not None and self.chefe.vivo
+
+    @property
+    def parede_da_arena(self) -> pygame.Rect | None:
+        """Durante a luta, uma parede de espinhos fecha a entrada da arena."""
+        if not self.arena_fechada:
+            return None
+        arena = self.fase.chefe.arena
+        return pygame.Rect(arena.left - 36, -self.fase.altura, 36, self.fase.altura * 3)
+
+    @property
+    def solidos(self) -> list[pygame.Rect]:
+        parede = self.parede_da_arena
+        return self.fase.solidos + ([parede] if parede else [])
+
+    def _enquadrar_arena(self, dt: float) -> None:
+        """Durante a luta, a câmera mostra a arena inteira (o jogador vê a árvore e as raízes)."""
+        arena = self.fase.chefe.arena
+        alvo = arena.centerx - self.camera.largura / 2
+        self.camera.x += (alvo - self.camera.x) * min(1.0, 6 * dt)
+        self.camera.limitar()  # sem mostrar o lado de fora do mundo
+
+    def _chefe(self, dt: float) -> None:
+        """Acorda o chefe quando o jogador entra na arena; a luta: raízes, frutos e contato."""
+        chefe = self.chefe
+        if chefe is None:
+            return
+        p = self.personagem
+        arena = self.fase.chefe.arena
+        if p.rect.left >= arena.left + 4 and arena.contains(p.rect.clamp(arena)):
+            chefe.acordar()
+        chefe.atualizar(dt, self.solidos, p.rect)
+        self.projeteis.extend(chefe.disparos)  # os frutos são projéteis como as sementes
+        chefe.disparos.clear()
+        if chefe.machuca(p.rect):
+            p.levar_dano(chefe.tronco.centerx)
+        for raiz in chefe.perigos():
+            if p.rect.colliderect(raiz):
+                p.levar_dano(raiz.centerx)
 
     def _cenario(self, dt: float) -> None:
         """Cipós soltos balançam com a brisa; galho podre pisado começa a tremer."""
@@ -185,7 +245,7 @@ class CenaFase(Cena):
         p = self.personagem
         cfg_geral = None
         for inimigo in self.inimigos:
-            inimigo.atualizar(dt, self.fase.solidos, p.rect)
+            inimigo.atualizar(dt, self.solidos, p.rect)
             self.projeteis.extend(inimigo.disparos)  # a cena passa a cuidar do que foi atirado
             inimigo.disparos.clear()
             if inimigo.foi_pisado(pes_antes, p.vel_y, p.rect):
@@ -201,21 +261,23 @@ class CenaFase(Cena):
         p = self.personagem
         self.golpes.extend(p.golpes_novos)
         p.golpes_novos.clear()
+        alvos = self.inimigos + ([self.chefe] if self.chefe is not None else [])
         for golpe in self.golpes:
-            golpe.atualizar(dt, self.fase.solidos, self.inimigos, self.projeteis)
+            golpe.atualizar(dt, self.solidos, alvos, self.projeteis)
         self.golpes = [g for g in self.golpes if g.ativo]
         self.projeteis = [pr for pr in self.projeteis if pr.ativo]  # rebatidas ou sugadas
 
     @property
     def tremor(self) -> float:
         """Quanto a tela treme agora (os golpes pesados do Dark e o soco da Angel)."""
-        return max((g.tremor for g in self.golpes), default=0.0)
+        chefe = [self.chefe.tremor] if self.chefe is not None else []
+        return max([g.tremor for g in self.golpes] + chefe, default=0.0)
 
     def _projeteis(self, dt: float) -> None:
         """Move os projéteis; quem acerta o personagem tira 1 coração e some."""
         p = self.personagem
         for projetil in self.projeteis:
-            projetil.atualizar(dt, self.fase.solidos)
+            projetil.atualizar(dt, self.solidos)
             if projetil.acertou(p.rect):
                 p.levar_dano(projetil.rect.centerx)
         self.projeteis = [pr for pr in self.projeteis if pr.ativo]
@@ -279,6 +341,9 @@ class CenaFase(Cena):
         self._desenhar_coletaveis(tela)
         for inimigo in self.inimigos:
             inimigo.desenhar(tela, self.camera)
+        if self.chefe is not None:
+            self.chefe.desenhar(tela, self.camera, self.tempo)
+        self._desenhar_parede_da_arena(tela)
         for projetil in self.projeteis:
             projetil.desenhar(tela, self.camera)
         self.personagem.desenhar(tela, self.camera)
@@ -306,7 +371,13 @@ class CenaFase(Cena):
             self.placar,
             energia=p.energia,
             cor_energia=p.cor_energia,
+            chefe=self.chefe if self.chefe is not None and not self._chefe_quieto else None,
         )
+        if self.chefe is not None and self.chefe.estado == EstadoChefe.PURIFICANDO:
+            texto = self.fonte_resumo.render(
+                f"A {self.chefe.nome} foi purificada!", True, (255, 246, 196), self.cores["caixa"]
+            )
+            tela.blit(texto, texto.get_rect(center=(tela.get_width() // 2, 175)))
 
         mensagens = {EstadoFase.CONCLUIDA: "Fase concluída!", EstadoFase.FIM_DE_JOGO: "Game Over"}
         if self.estado in mensagens:
@@ -322,6 +393,21 @@ class CenaFase(Cena):
                 tela.blit(
                     resumo,
                     resumo.get_rect(midtop=(centro[0], imagem.get_rect(center=centro).bottom + 12)),
+                )
+
+    def _desenhar_parede_da_arena(self, tela: pygame.Surface) -> None:
+        """A parede de espinhos roxos que fecha a arena (a corrupção da árvore)."""
+        parede = self.parede_da_arena
+        if parede is None:
+            return
+        r = self.camera.na_tela(parede)
+        topo, base = max(r.top, 0), min(r.bottom, tela.get_height())
+        pygame.draw.rect(tela, (58, 30, 72), (r.centerx - 5, topo, 10, base - topo))
+        for y in range(topo - topo % 24, base, 24):  # espinhos para os dois lados
+            for lado in (-1, 1):
+                ponta = (r.centerx + lado * 16, y + 6)
+                pygame.draw.polygon(
+                    tela, (150, 70, 170), [(r.centerx, y), ponta, (r.centerx, y + 12)]
                 )
 
     def _desenhar_coletaveis(self, tela: pygame.Surface) -> None:

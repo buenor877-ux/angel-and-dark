@@ -43,6 +43,7 @@ class Hud:
         placar=None,
         energia=None,
         cor_energia=(200, 200, 200),
+        chefe=None,
     ) -> None:
         x, y = 12, 10
         lado = self.coracao_cheio.get_width()
@@ -65,6 +66,8 @@ class Hud:
 
         if placar is not None:
             self._desenhar_placar(tela, placar, lado)
+        if chefe is not None:
+            self._desenhar_chefe(tela, chefe)
 
     def _desenhar_energia(self, tela: pygame.Surface, energia, cor, caixa: pygame.Rect) -> None:
         """Barra de energia: moldura escura, cheia na cor do personagem.
@@ -76,6 +79,21 @@ class Hud:
         cheia.width = round(caixa.width * energia.fracao)
         if cheia.width:
             pygame.draw.rect(tela, cor, cheia)
+
+    def _desenhar_chefe(self, tela: pygame.Surface, chefe) -> None:
+        """Barra de vida do sub-chefe, no alto e no meio da tela, com a marca da 2ª etapa."""
+        caixa = pygame.Rect(0, 0, 360, 14)
+        caixa.midtop = (tela.get_width() // 2, 44)
+        nome = self._texto(chefe.nome, self.fonte_pequena)
+        tela.blit(nome, nome.get_rect(midbottom=(caixa.centerx, caixa.top - 4)))
+        pygame.draw.rect(tela, self.cores["caixa"], caixa.inflate(4, 4))
+        pygame.draw.rect(tela, (60, 60, 72), caixa)
+        cheia = caixa.copy()
+        cheia.width = round(caixa.width * chefe.vida / chefe.vida_max)
+        if cheia.width:
+            pygame.draw.rect(tela, (170, 60, 190), cheia)
+        meio = caixa.centerx  # metade da vida: a árvore muda de padrão
+        pygame.draw.line(tela, (255, 255, 255), (meio, caixa.top - 3), (meio, caixa.bottom + 2), 2)
 
     def _desenhar_placar(self, tela: pygame.Surface, placar, lado: int) -> None:
         """No canto direito: os secretos (achados coloridos, faltando em cinza) e as orbes."""

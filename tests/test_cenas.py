@@ -4,6 +4,7 @@ import pygame
 
 from jogo.cenas.cena_escolha import CenaEscolha
 from jogo.cenas.cena_fase import CenaFase, EstadoFase
+from jogo.inimigos.chefes import EstadoChefe
 from jogo.nucleo import config
 from jogo.personagens.angel import Angel
 from jogo.personagens.dark import Dark
@@ -65,6 +66,7 @@ def test_esc_na_fase_volta_para_a_escolha():
 def test_chegar_na_bandeira_conclui_e_volta_depois_de_2_segundos():
     jogo = JogoFalso()
     cena = CenaFase(jogo, Angel, "01_floresta")
+    cena.chefe.estado = EstadoChefe.PURIFICADA  # a bandeira fica depois da Árvore Anciã
     cena.personagem.rect = cena.fase.chegada.copy()
     cena.personagem.x, cena.personagem.y = float(cena.fase.chegada.x), float(cena.fase.chegada.y)
     cena.atualizar(1 / 60, [])

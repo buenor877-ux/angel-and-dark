@@ -30,6 +30,8 @@ Combinado com o mapa:
   quantidade de orbes por igual ao longo da linha, da primeira à última ponta.
   Assim uma fileira ou um arco de orbes é UM objeto no Tiled, fácil de mover;
 - objeto-bloco "secreto": um item secreto (a imagem do bloco é a do jogo);
+- retângulo com o nome do sub-chefe ("arvore_ancia"): o corpo dele; e um
+  retângulo "arena": onde a luta acontece (ao entrar, a arena fecha);
 - linha "cipo" de 2 pontas: a primeira é onde o cipó está preso (âncora), a
   segunda é a ponta dele quando está parado. O tamanho do cipó é essa distância.
 """
@@ -42,6 +44,7 @@ import pytmx
 from jogo.fases.fase import (
     Checkpoint,
     Fase,
+    LugarChefe,
     LugarCipo,
     LugarGalhoPodre,
     LugarInimigo,
@@ -49,6 +52,7 @@ from jogo.fases.fase import (
 )
 
 TIPOS_INIMIGO = {"javali", "planta", "vespa"}  # nomes de objeto que viram inimigo
+TIPOS_CHEFE = {"arvore_ancia"}  # nomes de objeto que viram sub-chefe
 
 RAIZ = Path(__file__).resolve().parents[2]
 PASTA_MAPAS = RAIZ / "assets" / "mapas"
@@ -136,6 +140,7 @@ def carregar(nome: str, escala: int) -> Fase:
     orbes = []
     secretos = []
     cipos = []
+    chefe = arena = None
     for o in mapa.get_layer_by_name("objetos"):
         if o.name == "inicio":
             inicio = (round(o.x * escala), round(o.y * escala))
@@ -154,6 +159,10 @@ def carregar(nome: str, escala: int) -> Fase:
         elif o.name == "secreto":
             img = o.image and pygame.transform.scale(o.image, (tam, tam))
             secretos.append(LugarSecreto(_escalar(o, escala), img))
+        elif o.name in TIPOS_CHEFE:
+            chefe = (o.name, _escalar(o, escala))
+        elif o.name == "arena":
+            arena = _escalar(o, escala)
         elif o.name == "cipo":
             (ax, ay), (px, py) = [(p.x * escala, p.y * escala) for p in o.points[:2]]
             comprimento = ((px - ax) ** 2 + (py - ay) ** 2) ** 0.5
@@ -161,6 +170,9 @@ def carregar(nome: str, escala: int) -> Fase:
     if inicio is None or chegada is None:
         raise ValueError(f"{nome}.tmx precisa dos objetos 'inicio' e 'chegada'")
 
+    if (chefe is None) != (arena is None):
+        raise ValueError(f"{nome}.tmx: o sub-chefe e a 'arena' andam juntos")
+    lugar_chefe = LugarChefe(chefe[0], chefe[1], arena) if chefe else None
     rects_galhos = juntar_blocos(galhos, tam)
     galhos_podres = juntar_podres(podres, tam)
     superficies = achar_superficies(solidos, tam, paredes) + rects_galhos
@@ -180,6 +192,7 @@ def carregar(nome: str, escala: int) -> Fase:
         galhos=rects_galhos,
         ocultos=juntar_blocos(ocultos, tam),
         desenho_oculto=desenho_oculto,
+        chefe=lugar_chefe,
         galhos_podres=galhos_podres,
         cipos=cipos,
         desenho=desenho,

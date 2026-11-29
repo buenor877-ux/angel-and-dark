@@ -34,7 +34,7 @@ class Camera:
     def _alvo_y(self) -> float:
         return self.altura_chao - self.altura * self.cfg["altura_personagem"]
 
-    def _limitar(self) -> None:
+    def limitar(self) -> None:
         """Não deixa a câmera mostrar o lado de fora do mundo."""
         self.x = max(0.0, min(self.x, self.largura_mundo - self.largura))
         self.y = max(0.0, min(self.y, self.altura_mundo - self.altura))
@@ -46,7 +46,7 @@ class Camera:
         self.altura_chao = float(rect.bottom)
         self.x = self._alvo_x(rect, olhando)
         self.y = self._alvo_y()
-        self._limitar()
+        self.limitar()
 
     def atualizar(self, dt: float, rect: pygame.Rect, olhando: int, no_chao: bool) -> None:
         # Vertical: a referência muda ao pisar, ao cair abaixo do último chão
@@ -65,7 +65,7 @@ class Camera:
 
         self.x = _suavizar(self.x, self._alvo_x(rect, olhando), self.cfg["suavidade_x"], dt)
         self.y = _suavizar(self.y, alvo_y, suavidade_y, dt)
-        self._limitar()
+        self.limitar()
 
     # ---------- desenho ----------
 
