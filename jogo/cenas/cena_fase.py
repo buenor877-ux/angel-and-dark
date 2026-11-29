@@ -73,6 +73,9 @@ class CenaFase(Cena):
             self.jogo.ir_para_escolha(type(self.personagem))
             return
 
+        if self.fundo:
+            self.fundo.atualizar(dt)  # nuvens e pólen andam sozinhos, até na mensagem final
+
         if self.estado != EstadoFase.JOGANDO:
             antes = self.tempo_mensagem
             self.tempo_mensagem += dt
