@@ -88,6 +88,8 @@ class Fase:
         galhos: list[pygame.Rect] | None = None,
         galhos_podres: list[LugarGalhoPodre] | None = None,
         cipos: list[LugarCipo] | None = None,
+        ocultos: list[pygame.Rect] | None = None,
+        desenho_oculto: pygame.Surface | None = None,
         desenho: pygame.Surface | None = None,
         desenho_frente: pygame.Surface | None = None,
         nome: str = "",
@@ -99,6 +101,10 @@ class Fase:
         self.galhos = galhos or []  # de mão única: pisa em cima, atravessa por baixo
         self.galhos_podres = galhos_podres or []  # como o galho, mas cai depois de pisado
         self.cipos = cipos or []
+        # Plataformas ocultas: já estão em `plataformas` (são sólidas); aqui ficam
+        # de novo só para o desenho, que aparece com a inteligência da Angel.
+        self.ocultos = ocultos or []
+        self.desenho_oculto = desenho_oculto
         # Superfícies = topos onde dá para pisar. Usadas para conferir o alcance.
         if superficies is None:
             superficies = plataformas + self.galhos + [g.area for g in self.galhos_podres]
@@ -122,12 +128,13 @@ class Fase:
     def de_dados(cls, dados: dict) -> "Fase":
         """Fase simples a partir de um dicionário (usada nos testes)."""
         largura, altura = dados["tamanho"]
+        ocultos = [pygame.Rect(*o) for o in dados.get("ocultos", [])]
         return cls(
             largura,
             altura,
             tuple(dados["inicio"]),
             pygame.Rect(*dados["chegada"]),
-            [pygame.Rect(*p) for p in dados["plataformas"]],
+            [pygame.Rect(*p) for p in dados["plataformas"]] + ocultos,
             perigos=[pygame.Rect(*p) for p in dados.get("perigos", [])],
             checkpoints=[Checkpoint(pygame.Rect(*c)) for c in dados.get("checkpoints", [])],
             inimigos=[_lugar_inimigo(i) for i in dados.get("inimigos", [])],
@@ -136,6 +143,7 @@ class Fase:
             galhos=[pygame.Rect(*g) for g in dados.get("galhos", [])],
             galhos_podres=[LugarGalhoPodre(pygame.Rect(*g)) for g in dados.get("podres", [])],
             cipos=[LugarCipo(tuple(c[:2]), c[2]) for c in dados.get("cipos", [])],
+            ocultos=[pygame.Rect(*o) for o in dados.get("ocultos", [])],
         )
 
     @property
@@ -184,7 +192,8 @@ class Fase:
         else:
             # Sem desenho (fases de teste): retângulos simples.
             for p in self.plataformas + self.galhos:
-                pygame.draw.rect(tela, cores["plataforma"], camera.na_tela(p))
+                if p not in self.ocultos:
+                    pygame.draw.rect(tela, cores["plataforma"], camera.na_tela(p))
             for p in self.perigos:
                 pygame.draw.rect(tela, cores["perigo"], camera.na_tela(p))
             pygame.draw.rect(tela, cores["destaque"], camera.na_tela(self.chegada))
@@ -196,6 +205,16 @@ class Fase:
             else:
                 cor = cores["destaque"] if c.ativo else cores["plataforma"]
                 pygame.draw.rect(tela, cor, camera.na_tela(c.rect))
+
+    def desenhar_ocultos(self, tela: pygame.Surface, camera, tempo: float) -> None:
+        """As plataformas ocultas, reveladas pela inteligência: o desenho e um contorno azul."""
+        if self.desenho_oculto is not None:
+            tela.blit(self.desenho_oculto, (0, 0), self._area(tela, camera))
+        pisca = int(tempo * 6) % 2 == 0
+        for r in self.ocultos:
+            pygame.draw.rect(
+                tela, (140, 210, 255) if pisca else (255, 255, 255), camera.na_tela(r), 2
+            )
 
     def desenhar_frente(self, tela: pygame.Surface, camera) -> None:
         """O que fica na frente do personagem (água)."""

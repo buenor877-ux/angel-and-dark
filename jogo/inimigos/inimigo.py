@@ -4,9 +4,15 @@ Cada inimigo (javali, planta, vespa...) herda desta classe e só escreve o próp
 comportamento em `pensar()`. É a mesma ideia de Angel e Dark herdando de Personagem.
 """
 
+import math
+
 import pygame
 
 from jogo.nucleo import config
+
+COR_CHAVE = (255, 0, 255)
+TEMPO_VOO = 0.9  # arremessado pelo soco: voa girando este tempo antes de sumir
+TEMPO_SUGADO = 0.35  # sugado pelo buraco negro: encolhe girando este tempo
 
 
 def carregar_config(chave: str) -> dict:
@@ -47,6 +53,10 @@ class Inimigo:
         # Projéteis que o inimigo acabou de atirar. A cena recolhe e cuida deles
         # (assim a semente continua voando mesmo depois que a planta é derrotada).
         self.disparos: list = []
+        # Como ele caiu (Parte 12): None = pisão; senão, voou longe ou foi sugado.
+        self.voo = None  # [vel_x, vel_y] do arremesso
+        self.sugado_para = None  # (x, y) do centro do buraco negro
+        self.puxao = None  # (x, y, força 0 a 1): sendo puxado agora (só muda o desenho)
 
     @property
     def vivo(self) -> bool:
@@ -68,8 +78,14 @@ class Inimigo:
     # ---------- atualização ----------
 
     def atualizar(self, dt: float, solidos: list[pygame.Rect], alvo: pygame.Rect) -> None:
+        self.puxao = None  # o buraco negro marca de novo, se ainda estiver puxando
         if self.derrotado:
             self.tempo_derrotado = max(0.0, self.tempo_derrotado - dt)
+            if self.voo is not None:  # voa em arco, atravessando tudo, até sumir
+                self.voo[1] += self.cfg["gravidade"] * dt
+                self.x += self.voo[0] * dt
+                self.y += self.voo[1] * dt
+                self.rect.topleft = (round(self.x), round(self.y))
             return
         self.pensar(dt, solidos, alvo)
         self._mover(dt, solidos)
@@ -139,10 +155,20 @@ class Inimigo:
         self.tempo_derrotado = self.cfg["tempo_derrotado"]
         self.vel_x = 0.0
 
-    def levar_golpe(self, dano: int) -> None:
+    def levar_golpe(self, dano: int, arremesso=None, sugar_para=None) -> None:
         """Acertado por um ataque de Angel ou Dark. Os inimigos comuns caem com 1 golpe,
-        como no pisão. Quem tem vida (o sub-chefe) desconta o `dano`."""
+        como no pisão. Quem tem vida (o sub-chefe) desconta o `dano`.
+
+        `arremesso` = (vel_x, vel_y): o soco da Angel joga longe.
+        `sugar_para` = (x, y): o buraco negro do Dark suga para o centro.
+        """
         self.derrotar()
+        if arremesso is not None:
+            self.voo = list(arremesso)
+            self.tempo_derrotado = TEMPO_VOO
+        elif sugar_para is not None:
+            self.sugado_para = sugar_para
+            self.tempo_derrotado = TEMPO_SUGADO
 
     def machuca(self, rect: pygame.Rect) -> bool:
         return self.vivo and rect.colliderect(self.rect)
@@ -156,10 +182,49 @@ class Inimigo:
         """Tremida do desenho (o corpo não se mexe)."""
         return 0
 
+    def _imagem_corpo(self) -> pygame.Surface:
+        """O corpo desenhado numa imagem à parte, para poder girar e esticar."""
+        imagem = pygame.Surface(self.rect.size)
+        imagem.fill(COR_CHAVE)
+        imagem.set_colorkey(COR_CHAVE)
+        r = imagem.get_rect()
+        pygame.draw.rect(imagem, self.cor_atual(), r)
+        self.desenhar_detalhes(imagem, r)
+        return imagem
+
+    def _desenhar_transformado(self, tela, centro, angulo: float, esc_x: float, esc_y: float):
+        imagem = self._imagem_corpo()
+        w = max(1, round(imagem.get_width() * esc_x))
+        h = max(1, round(imagem.get_height() * esc_y))
+        imagem = pygame.transform.rotate(pygame.transform.scale(imagem, (w, h)), angulo)
+        tela.blit(imagem, imagem.get_rect(center=centro))
+
     def desenhar(self, tela: pygame.Surface, camera) -> None:
         if self.sumiu:
             return
         rect = camera.na_tela(self.rect)
+        if self.voo is not None:  # arremessado: gira enquanto voa
+            angulo = (TEMPO_VOO - self.tempo_derrotado) * 720 * (1 if self.voo[0] < 0 else -1)
+            self._desenhar_transformado(tela, rect.center, angulo, 1, 1)
+            return
+        if self.sugado_para is not None:  # sugado: encolhe girando e vai para o centro
+            p = 1 - self.tempo_derrotado / TEMPO_SUGADO
+            cx, cy = self.sugado_para
+            alvo = (cx - round(camera.x), cy - round(camera.y))
+            centro = (
+                round(rect.centerx + (alvo[0] - rect.centerx) * p),
+                round(rect.centery + (alvo[1] - rect.centery) * p),
+            )
+            self._desenhar_transformado(tela, centro, p * 540, (1 - p) * 1.6, (1 - p) * 0.5)
+            return
+        if self.puxao is not None and not self.derrotado:  # sendo puxado: estica e treme
+            cx, cy, forca = self.puxao
+            dx, dy = cx - self.rect.centerx, cy - self.rect.centery
+            angulo = -math.degrees(math.atan2(dy, dx)) * forca * 0.5
+            tremida = round(math.sin(self.tempo_derrotado + forca * 40) * 3 * forca)
+            centro = (rect.centerx + tremida, rect.centery)
+            self._desenhar_transformado(tela, centro, angulo, 1 + 0.6 * forca, 1 - 0.45 * forca)
+            return
         if self.piscando_dano:  # branco = levou dano (vermelho é só para "vou atacar")
             # Pisca branco/marrom 20 vezes por segundo: assim não se confunde com a Angel,
             # que também é branca por enquanto.

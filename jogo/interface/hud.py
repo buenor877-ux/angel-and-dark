@@ -60,7 +60,7 @@ class Hud:
                 tela, energia, cor_energia, pygame.Rect(x, y + lado + 6, largura, 10)
             )
             topo_texto += 16
-        for i, linha in enumerate((titulo, ajuda)):
+        for i, linha in enumerate((titulo, *ajuda.split("\n"))):
             tela.blit(self._texto(linha, self.fonte_pequena), (x, topo_texto + i * 20))
 
         if placar is not None:

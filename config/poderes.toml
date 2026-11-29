@@ -2,6 +2,7 @@
 # Distâncias em pixels da tela, tempos em segundos, velocidades em px/s.
 #
 # Teclas: ataque 1 = J ou Z; ataque 2 = K ou X.
+#         poder de cenário 1 = L ou Shift; poder de cenário 2 = S ou seta para baixo.
 # custo   = energia que o ataque gasta (a barra vai de 0 a 100)
 # recarga = tempo mínimo entre um uso e o próximo do MESMO ataque
 # dano    = quanto tira de quem tem vida (o sub-chefe, Parte 13). Os inimigos
@@ -44,7 +45,10 @@ altura = 40
 duracao = 0.12                   # tempo em que o soco acerta
 destroi_projeteis = true         # a super força rebate as sementes
 cor = [255, 214, 92]
-tremor = 3                       # px que a tela treme no impacto
+tremor = 8                       # px que a tela treme no impacto (o "estrondo")
+arremesso_x = 640                # o inimigo acertado voa longe (Parte 12)
+arremesso_y = 420
+onda_raio = 70                   # tamanho da onda de choque do estrondo
 
 # ---------------------------------------------------------------------------------
 # Dark: pesado e de perto (docs/05). Ataques que demoram um pouco para sair,
@@ -60,8 +64,9 @@ preparo = 0.12                   # risco fino de aviso antes do raio sair
 duracao = 0.16
 alcance = 300                    # para antes, se bater numa parede
 grossura = 12
-cor = [24, 12, 36]
-cor_borda = [170, 90, 255]       # o violeta da paleta dele
+cor = [58, 20, 92]               # roxo-escuro da descarga
+cor_borda = [190, 120, 255]      # o brilho violeta do miolo
+zigue = 10                       # px que a descarga elétrica sobe e desce (Parte 12)
 tremor = 4
 
 [dark.ataque2]
@@ -81,3 +86,41 @@ duracao = 1.2                    # tempo aberto
 cor = [16, 8, 24]
 cor_borda = [170, 90, 255]
 tremor = 2
+
+# ---------------------------------------------------------------------------------
+# Poderes de cenário (Parte 12). Servem para atravessar obstáculos.
+# Regra do jogo: toda fase se vence com QUALQUER um dos dois personagens.
+# custo_por_segundo = poderes de segurar a tecla: gastam enquanto estão ligados.
+# ---------------------------------------------------------------------------------
+[angel.poder1]
+nome = "Teletransporte"
+tipo = "teletransporte"
+custo = 30
+recarga = 0.4
+distancia = 144                  # 4 blocos à frente; atravessa paredes finas
+cor = [255, 246, 196]
+cor_borda = [140, 210, 255]
+
+[angel.poder2]
+nome = "Inteligência"
+tipo = "inteligencia"
+custo = 25
+recarga = 0.5
+duracao = 5.0                    # revela plataformas ocultas e secretos por 5 s
+cor = [140, 210, 255]
+
+[dark.poder1]
+nome = "Velocidade"
+tipo = "supervelocidade"
+custo_por_segundo = 25
+multiplicador = 1.7              # corre 70% mais rápido (e pula mais longe)
+cor = [170, 90, 255]
+
+[dark.poder2]
+nome = "Sombra"
+tipo = "sombra"
+custo_por_segundo = 12
+altura = 18                      # vira uma sombra baixinha: passa por frestas
+velocidade = 0.8                 # anda um pouco mais devagar como sombra
+cor = [40, 16, 64]
+cor_borda = [170, 90, 255]

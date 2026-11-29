@@ -56,6 +56,7 @@ class Personagem:
         # Os 2 ataques deste personagem (vazio na classe base, que não tem poderes).
         blocos = poderes.get(self.chave, {})
         self.ataques = [blocos[n] for n in ("ataque1", "ataque2") if n in blocos]
+        self.poderes = [blocos[n] for n in ("poder1", "poder2") if n in blocos]
         self.reiniciar()
 
     @classmethod
@@ -83,6 +84,13 @@ class Personagem:
         # Golpes que o personagem acabou de soltar. A cena recolhe e cuida deles,
         # do mesmo jeito que faz com as sementes da planta.
         self.golpes_novos: list = []
+        # O que os poderes de cenário mudam (cada personagem ajusta em `usar_poderes`).
+        self.multiplicador_velocidade = 1.0
+        self.pode_pular = True
+        self.pode_atacar = True
+        self.pode_agarrar = True
+        self.recargas_poder = [0.0] * len(self.poderes)
+        self.reiniciar_poderes()
         self._sincronizar_rect()
 
     # ---------- atualização (chamada todo quadro) ----------
@@ -100,21 +108,36 @@ class Personagem:
         self.vida.atualizar(dt)
         self.energia.atualizar(dt)
         self.tempo_desde_soltar += dt
-        self._atacar(dt, comandos)
+        self.recargas_poder = [max(0.0, r - dt) for r in self.recargas_poder]
+        self.usar_poderes(dt, comandos, plataformas)
+        if self.pode_atacar:
+            self._atacar(dt, comandos)
         if self.cipo is not None:
             self._balancar(dt, comandos, plataformas)
             self._atualizar_estado()
             return
         if not self.vida.sem_controle:  # durante o empurrão, o controle não responde
             self._andar(dt, comandos)
-            self._pular(dt, comandos)
+            if self.pode_pular:
+                self._pular(dt, comandos)
         self._aplicar_gravidade(dt)
         self._mover_e_colidir(dt, plataformas, galhos)
         if self.no_chao:
             self.embalo = False
-        else:
+        elif self.pode_agarrar:
             self._tentar_agarrar(cipos)
         self._atualizar_estado()
+
+    # ---------- poderes de cenário (cada personagem escreve os seus) ----------
+
+    def reiniciar_poderes(self) -> None:
+        """Desliga os poderes de cenário (início, checkpoint)."""
+
+    def usar_poderes(self, dt: float, comandos: Comandos, solidos: list[pygame.Rect]) -> None:
+        """Liga e desliga os poderes de cenário. A classe base não tem nenhum."""
+
+    def _pode_usar(self, i: int) -> bool:
+        return i < len(self.poderes) and self.recargas_poder[i] <= 0 and not self.vida.sem_controle
 
     # ---------- ataques ----------
 
@@ -160,7 +183,7 @@ class Personagem:
             # a não ser que o jogador puxe para o lado contrário.
             if direcao != -math.copysign(1, self.vel_x):
                 return
-        alvo = direcao * self.cfg["velocidade"]
+        alvo = direcao * self.cfg["velocidade"] * self.multiplicador_velocidade
         taxa = self.cfg["aceleracao"] if direcao else self.cfg["desaceleracao"]
         self.vel_x = _aproximar(self.vel_x, alvo, taxa * dt)
 
@@ -314,6 +337,9 @@ class Personagem:
         rect = camera.na_tela(self.rect) if camera else self.rect
         if self.tempo_poder > 0:
             self.desenhar_poder(tela, rect)
+        self.desenhar_corpo(tela, rect)
+
+    def desenhar_corpo(self, tela: pygame.Surface, rect: pygame.Rect) -> None:
         pygame.draw.rect(tela, self.cor, rect)
 
     def desenhar_poder(self, tela: pygame.Surface, rect: pygame.Rect) -> None:
