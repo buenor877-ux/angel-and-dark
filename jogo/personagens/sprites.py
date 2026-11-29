@@ -1,4 +1,4 @@
-"""Os sprites de Angel e Dark (Parte 14).
+"""Os sprites de Angel e Dark (Parte 14), dos inimigos e da Árvore Anciã (Parte 15).
 
 A folha de cada um sai de scripts/recortar_sprites.py: um PNG com os quadros lado
 a lado (fundo magenta = vazio) e um TOML dizendo onde está cada quadro.
@@ -15,7 +15,8 @@ from pathlib import Path
 import pygame
 
 RAIZ = Path(__file__).resolve().parents[2]
-PASTA = RAIZ / "assets" / "imagens" / "personagens"
+IMAGENS = RAIZ / "assets" / "imagens"
+PASTA = IMAGENS / "personagens"
 COR_CHAVE = (255, 0, 255)
 
 
@@ -27,9 +28,10 @@ def _preparar(imagem: pygame.Surface) -> pygame.Surface:
 class Folha:
     """Os quadros de um personagem, por animação: parado, correndo, pulo..."""
 
-    def __init__(self, nome: str):
-        dados = tomllib.loads((PASTA / f"{nome}.toml").read_text(encoding="utf-8"))
+    def __init__(self, nome: str, pasta: str = "personagens"):
+        dados = tomllib.loads((IMAGENS / pasta / f"{nome}.toml").read_text(encoding="utf-8"))
         imagem = pygame.image.load(str(RAIZ / dados["imagem"])).convert()
+        self.lado = dados.get("olhando", 1)  # para onde a folha olha (inimigos: esquerda)
         self.quadros: dict[str, list[pygame.Surface]] = {
             anim: [_preparar(imagem.subsurface(pygame.Rect(r)).copy()) for r in rects]
             for anim, rects in dados["quadros"].items()
@@ -44,10 +46,10 @@ class Folha:
         return len(self.quadros[anim])
 
     def quadro(self, anim: str, i: int, olhando: int = 1) -> pygame.Surface:
-        """O quadro `i` da animação (dá a volta no fim). A folha olha para a direita."""
+        """O quadro `i` da animação (dá a volta no fim), virado para `olhando`."""
         lista = self.quadros[anim]
         i %= len(lista)
-        if olhando > 0:
+        if olhando == self.lado or olhando == 0:
             return lista[i]
         chave = (anim, i)
         if chave not in self._virados:
@@ -66,8 +68,8 @@ class Folha:
 
 
 @cache
-def folha(nome: str) -> Folha | None:
-    """A folha do personagem `nome`, ou None se ele ainda não tem sprite."""
-    if not nome or not (PASTA / f"{nome}.toml").exists():
+def folha(nome: str, pasta: str = "personagens") -> Folha | None:
+    """A folha de `nome` (em assets/imagens/<pasta>/), ou None se ainda não tem sprite."""
+    if not nome or not (IMAGENS / pasta / f"{nome}.toml").exists():
         return None
-    return Folha(nome)
+    return Folha(nome, pasta)

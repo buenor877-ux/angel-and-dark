@@ -1,0 +1,9 @@
+# Gerado por scripts/recortar_sprites.py (de docs/conceitos/inimigos_sprites_v1.png).
+# Não edite à mão: rode o script de novo. Quadro = [x, y, largura, altura] na folha.
+imagem = "assets/imagens/inimigos/planta.png"
+olhando = -1  # 1 = a folha olha para a direita, -1 = para a esquerda
+
+[quadros]
+parada = [[0, 0, 42, 46], [44, 0, 42, 46]]
+cuspindo = [[88, 0, 37, 48], [127, 0, 37, 47], [166, 0, 37, 45]]
+semente = [[205, 0, 15, 14]]

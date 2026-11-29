@@ -13,6 +13,7 @@ Números em config/poderes.toml.
 
 import pygame
 
+from jogo.personagens.habilidades.efeitos import brilho
 from jogo.personagens.personagem import Personagem
 
 COR_SOMBRA = (60, 24, 96)
@@ -117,7 +118,8 @@ class Dark(Personagem):
         if sil is None:
             pygame.draw.rect(tela, COR_BRILHO, rect.inflate(8, 8))
             pygame.draw.rect(tela, COR_SOMBRA, rect.inflate(4, 4))
-        else:  # contorno violeta em volta do desenho dele
+        else:  # brilho escuro-violeta e o contorno com a forma dele
+            brilho(tela, rect.center, 40, COR_BRILHO, 0.45 * p + 0.15)
             lugar = self.onde_desenhar(sil, rect)
             for dx, dy in ((-2, 0), (2, 0), (0, -2), (0, 2)):
                 tela.blit(sil, lugar.move(dx, dy))

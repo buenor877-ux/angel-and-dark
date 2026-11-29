@@ -1,0 +1,7 @@
+# Gerado por scripts/recortar_sprites.py (de docs/conceitos/inimigos_sprites_v1.png).
+# Não edite à mão: rode o script de novo. Quadro = [x, y, largura, altura] na folha.
+imagem = "assets/imagens/inimigos/vespa.png"
+olhando = -1  # 1 = a folha olha para a direita, -1 = para a esquerda
+
+[quadros]
+voando = [[0, 0, 36, 34], [38, 0, 35, 35], [75, 0, 34, 36]]

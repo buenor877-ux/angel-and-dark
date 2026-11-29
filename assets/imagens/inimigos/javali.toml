@@ -1,0 +1,9 @@
+# Gerado por scripts/recortar_sprites.py (de docs/conceitos/inimigos_sprites_v1.png).
+# Não edite à mão: rode o script de novo. Quadro = [x, y, largura, altura] na folha.
+imagem = "assets/imagens/inimigos/javali.png"
+olhando = -1  # 1 = a folha olha para a direita, -1 = para a esquerda
+
+[quadros]
+andando = [[0, 0, 57, 36], [59, 0, 57, 36], [118, 0, 56, 36], [176, 0, 56, 36]]
+aviso = [[234, 0, 61, 31], [297, 0, 57, 31]]
+investindo = [[356, 0, 63, 32], [421, 0, 64, 33], [487, 0, 65, 29], [554, 0, 64, 30]]

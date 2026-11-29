@@ -1,6 +1,7 @@
 # Gerado por scripts/recortar_sprites.py (de docs/conceitos/dark_sprites_v1.png).
 # Não edite à mão: rode o script de novo. Quadro = [x, y, largura, altura] na folha.
 imagem = "assets/imagens/personagens/dark.png"
+olhando = 1  # 1 = a folha olha para a direita, -1 = para a esquerda
 
 [quadros]
 parado = [[0, 0, 34, 54], [36, 0, 35, 54], [73, 0, 34, 54], [109, 0, 34, 54]]

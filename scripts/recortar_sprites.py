@@ -1,10 +1,12 @@
-"""Recorta as folhas de sprites geradas no ChatGPT e monta as do jogo (Parte 14).
+"""Recorta as folhas de sprites geradas no ChatGPT e monta as do jogo (Partes 14 e 15).
 
 Uso:  uv run python scripts/recortar_sprites.py
 
-Entrada: docs/conceitos/<nome>_sprites_v1.png (a folha grande, fundo magenta).
-Saída:   assets/imagens/personagens/<nome>.png  (os quadros já no tamanho do jogo)
-         assets/imagens/personagens/<nome>.toml (onde está cada quadro na folha)
+Entrada: docs/conceitos/<fonte>_sprites_v1.png (a folha grande, fundo magenta).
+Saída:   assets/imagens/<pasta>/<nome>.png  (os quadros já no tamanho do jogo)
+         assets/imagens/<pasta>/<nome>.toml (onde está cada quadro na folha)
+Uma folha de entrada pode virar várias de saída: a dos inimigos vira javali, planta
+e vespa (ver FOLHAS).
 
 Por que um script e não recortar à mão: se o ChatGPT gerar uma folha nova (v2),
 é só trocar o arquivo e rodar de novo. O jogo só lê a saída, pequena e pronta.
@@ -27,7 +29,7 @@ import pygame  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parents[1]
 ENTRADA = RAIZ / "docs" / "conceitos"
-SAIDA = RAIZ / "assets" / "imagens" / "personagens"
+IMAGENS = RAIZ / "assets" / "imagens"
 COR_CHAVE = (255, 0, 255)
 MAGENTA = (250, 5, 250)
 TOLERANCIA = (80, 80, 80, 255)  # quão longe do magenta ainda conta como fundo
@@ -76,7 +78,68 @@ QUADROS = {
         "dano": [(351, 1038, 157, 212)],
         "sombra": [(636, 1123, 190, 123), (924, 1150, 232, 96)],
     },
+    # Parte 15. Aqui os retângulos têm folga: o quadro é aparado no desenho depois.
+    "javali": {
+        "andando": [
+            (176, 34, 248, 162),
+            (472, 34, 248, 162),
+            (770, 34, 246, 162),
+            (1064, 34, 245, 162),
+        ],
+        "aviso": [(441, 216, 267, 144), (792, 216, 249, 144)],
+        "investindo": [
+            (142, 380, 275, 150),
+            (451, 380, 276, 150),
+            (763, 380, 283, 150),
+            (1092, 380, 278, 150),
+        ],
+    },
+    "planta": {
+        "parada": [(156, 550, 192, 212), (405, 550, 192, 212)],
+        "cuspindo": [(678, 548, 172, 218), (911, 550, 172, 216), (1141, 559, 171, 205)],
+        "semente": [(1370, 661, 66, 63)],
+    },
+    "vespa": {
+        "voando": [(325, 790, 200, 188), (644, 793, 191, 193), (971, 786, 189, 200)],
+    },
+    "arvore_ancia": {
+        "corrompida": [(6, 80, 387, 511)],
+        "sacudindo": [(402, 78, 376, 513)],  # alterna com o "corrompida" no jogo
+        "olhos_acesos": [(780, 80, 376, 511)],
+        "purificada": [(1162, 80, 370, 511)],
+        "raiz": [(408, 659, 366, 278)],
+        "fruto": [(923, 740, 117, 129)],
+    },
 }
+
+# Cada folha do jogo: de que imagem sai, para que pasta vai e o tamanho no jogo.
+# `referencia` = (animação, altura em px no jogo): a escala sai do 1º quadro dela.
+# `alturas` = animações com tamanho próprio (a raiz e o fruto não seguem a árvore).
+# `limpar` = tirar os pedacinhos soltos (nos personagens, as estrelinhas do dano).
+# `aparar` = cortar a folga em volta do desenho (os pés ficam no fundo do quadro).
+FOLHAS = {
+    "angel": {"fonte": "angel", "pasta": "personagens", "referencia": ("parado", ALTURA_PARADO)},
+    "dark": {"fonte": "dark", "pasta": "personagens", "referencia": ("parado", ALTURA_PARADO)},
+    "javali": {"fonte": "inimigos", "pasta": "inimigos", "referencia": ("andando", 36)},
+    "planta": {
+        "fonte": "inimigos",
+        "pasta": "inimigos",
+        "referencia": ("parada", 46),
+        "alturas": {"semente": 14},
+    },
+    "vespa": {"fonte": "inimigos", "pasta": "inimigos", "referencia": ("voando", 34)},
+    "arvore_ancia": {
+        "fonte": "arvore_ancia",
+        "pasta": "inimigos",
+        "referencia": ("corrompida", 236),
+        "alturas": {"raiz": 112, "fruto": 24},
+    },
+}
+for _cfg in FOLHAS.values():
+    _cfg.setdefault("alturas", {})
+    _cfg.setdefault("limpar", _cfg["pasta"] == "personagens")
+    _cfg.setdefault("aparar", _cfg["pasta"] != "personagens")
+    _cfg.setdefault("olhando", -1 if _cfg["pasta"] == "inimigos" else 1)  # para onde olha
 
 
 def fundo_transparente(folha: pygame.Surface) -> pygame.Surface:
@@ -108,6 +171,14 @@ def so_o_maior_pedaco(quadro: pygame.Surface) -> pygame.Surface:
     return limpo
 
 
+def aparar(quadro: pygame.Surface) -> pygame.Surface:
+    """Corta a folga em volta do desenho."""
+    caixas = pygame.mask.from_surface(quadro, 127).get_bounding_rects()
+    if not caixas:
+        return quadro
+    return quadro.subsurface(caixas[0].unionall(caixas[1:])).copy()
+
+
 def reduzir(quadro: pygame.Surface, escala: float) -> pygame.Surface:
     """Reduz o quadro e volta ao formato do jogo: fundo magenta puro, sem alfa."""
     w = max(1, round(quadro.get_width() * escala))
@@ -118,21 +189,42 @@ def reduzir(quadro: pygame.Surface, escala: float) -> pygame.Surface:
     saida.fill(COR_CHAVE)
     opaco = pequeno.copy()
     opaco.fill((0, 0, 0, 255), special_flags=pygame.BLEND_RGBA_MAX)  # tira o alfa
+    # Menos tons (de 8 em 8): o olho não vê a diferença e o PNG fica bem menor.
+    pixels = pygame.PixelArray(opaco)
+    for x in range(w):
+        for y in range(h):
+            r, g, b, _ = opaco.unmap_rgb(pixels[x, y])
+            pixels[x, y] = (r & 0xF8, g & 0xF8, b & 0xF8, 255)
+    del pixels
     mascara.to_surface(saida, setsurface=opaco, unsetcolor=None)
     return saida.convert()
 
 
-def montar(nome: str) -> None:
-    folha = pygame.image.load(str(ENTRADA / f"{nome}_sprites_v1.png")).convert()
-    limpa = fundo_transparente(folha)
+def recortar(limpa: pygame.Surface, r: tuple, cfg: dict) -> pygame.Surface:
+    recorte = limpa.subsurface(pygame.Rect(r)).copy()
+    if cfg["limpar"]:
+        recorte = so_o_maior_pedaco(recorte)
+    return aparar(recorte) if cfg["aparar"] else recorte
+
+
+def montar(nome: str, limpas: dict) -> None:
+    cfg = FOLHAS[nome]
+    if cfg["fonte"] not in limpas:  # cada folha de entrada é limpa uma vez só
+        caminho = ENTRADA / f"{cfg['fonte']}_sprites_v1.png"
+        limpas[cfg["fonte"]] = fundo_transparente(pygame.image.load(str(caminho)).convert())
+    limpa = limpas[cfg["fonte"]]
     anims = QUADROS[nome]
-    escala = ALTURA_PARADO / anims["parado"][0][3]
+    ref, altura_ref = cfg["referencia"]
+    escala = altura_ref / recortar(limpa, anims[ref][0], cfg).get_height()
 
     quadros: list[tuple[str, pygame.Surface]] = []
     for anim, rects in anims.items():
         for r in rects:
-            recorte = so_o_maior_pedaco(limpa.subsurface(pygame.Rect(r)).copy())
-            quadros.append((anim, reduzir(recorte, escala)))
+            recorte = recortar(limpa, r, cfg)
+            esc = escala
+            if anim in cfg["alturas"]:
+                esc = cfg["alturas"][anim] / recorte.get_height()
+            quadros.append((anim, reduzir(recorte, esc)))
 
     # Folha de saída: os quadros lado a lado, com 2 px de folga entre eles.
     largura = sum(q.get_width() + 2 for _, q in quadros)
@@ -146,27 +238,31 @@ def montar(nome: str) -> None:
         indice.setdefault(anim, []).append([x, 0, q.get_width(), q.get_height()])
         x += q.get_width() + 2
 
-    SAIDA.mkdir(parents=True, exist_ok=True)
-    pygame.image.save(saida, str(SAIDA / f"{nome}.png"))
+    pasta = IMAGENS / cfg["pasta"]
+    pasta.mkdir(parents=True, exist_ok=True)
+    pygame.image.save(saida, str(pasta / f"{nome}.png"))
+    fonte = cfg["fonte"]
     linhas = [
-        f"# Gerado por scripts/recortar_sprites.py (de docs/conceitos/{nome}_sprites_v1.png).",
+        f"# Gerado por scripts/recortar_sprites.py (de docs/conceitos/{fonte}_sprites_v1.png).",
         "# Não edite à mão: rode o script de novo. Quadro = [x, y, largura, altura] na folha.",
-        f'imagem = "assets/imagens/personagens/{nome}.png"',
+        f'imagem = "assets/imagens/{cfg["pasta"]}/{nome}.png"',
+        f"olhando = {cfg['olhando']}  # 1 = a folha olha para a direita, -1 = para a esquerda",
         "",
         "[quadros]",
     ]
     linhas += [f"{anim} = {rects}" for anim, rects in indice.items()]
     texto = "\n".join(linhas) + "\n"
-    (SAIDA / f"{nome}.toml").write_text(texto, encoding="utf-8", newline="\n")
-    tomllib.loads((SAIDA / f"{nome}.toml").read_text(encoding="utf-8"))  # confere
+    (pasta / f"{nome}.toml").write_text(texto, encoding="utf-8", newline="\n")
+    tomllib.loads((pasta / f"{nome}.toml").read_text(encoding="utf-8"))  # confere
     print(f"{nome}: {len(quadros)} quadros, folha {largura}x{altura}")
 
 
 def main() -> int:
     pygame.init()
     pygame.display.set_mode((1, 1))
-    for nome in QUADROS:
-        montar(nome)
+    limpas: dict = {}
+    for nome in FOLHAS:
+        montar(nome, limpas)
     return 0
 
 

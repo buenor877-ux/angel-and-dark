@@ -1,0 +1,12 @@
+# Gerado por scripts/recortar_sprites.py (de docs/conceitos/arvore_ancia_sprites_v1.png).
+# Não edite à mão: rode o script de novo. Quadro = [x, y, largura, altura] na folha.
+imagem = "assets/imagens/inimigos/arvore_ancia.png"
+olhando = -1  # 1 = a folha olha para a direita, -1 = para a esquerda
+
+[quadros]
+corrompida = [[0, 0, 179, 236]]
+sacudindo = [[181, 0, 173, 239]]
+olhos_acesos = [[356, 0, 173, 236]]
+purificada = [[531, 0, 170, 236]]
+raiz = [[703, 0, 150, 112]]
+fruto = [[855, 0, 21, 24]]

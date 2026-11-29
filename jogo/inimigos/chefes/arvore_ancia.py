@@ -19,6 +19,7 @@ from enum import Enum
 
 import pygame
 
+from jogo.personagens.sprites import folha
 from jogo.projeteis import Projetil
 
 
@@ -42,11 +43,12 @@ def chao_embaixo(x: float, pes: float, solidos: list[pygame.Rect]) -> float:
 class Raiz:
     """Uma raiz: aviso (o chão treme) → sobe → fica em cima (machuca) → volta para o chão."""
 
-    def __init__(self, x: float, base: float, cfg: dict, aviso: float):
+    def __init__(self, x: float, base: float, cfg: dict, aviso: float, imagem=None):
         self.x, self.base = x, base
         self.cfg = cfg
         self.aviso = aviso
         self.tempo = 0.0
+        self.imagem = imagem  # sprite da raiz (Parte 15); sem ele, um triângulo
 
     @property
     def ativa(self) -> bool:
@@ -92,6 +94,12 @@ class Raiz:
                 pygame.draw.rect(tela, (90, 60, 40), (x + dx - 3, base - 4 - salto, 6, 4))
             pygame.draw.line(tela, (40, 24, 16), (x - meia, base - 2), (x + meia, base - 2), 3)
             return
+        if self.imagem is not None:  # sai do chão: aparece só a parte de cima, crescendo
+            w, h = self.imagem.get_size()
+            altura = min(h, round(h * self.altura / self.cfg["altura"]))
+            if altura > 0:
+                tela.blit(self.imagem, (x - w // 2, base - altura), (0, 0, w, altura))
+            return
         r = self.rect
         r = r.move(-cx, -cy)
         # Raiz pontuda: um triângulo largo com a ponta clara.
@@ -116,6 +124,7 @@ class ArvoreAncia:
         self.rect = self.area.copy()
         self.x = float(self.rect.x)  # os golpes (buraco negro) esperam um x, como nos inimigos
         self.vida_max = cfg["vida"]
+        self.folha = folha("arvore_ancia", "inimigos")  # None: desenhada por código
         self.reiniciar()
 
     def reiniciar(self) -> None:
@@ -230,7 +239,8 @@ class ArvoreAncia:
         for n in range(cfg["quantidade"][i]):
             x = alvo.centerx + n * lado * cfg["distancia_segunda"]
             base = chao_embaixo(x, alvo.bottom, solidos)
-            self.raizes.append(Raiz(x, base, cfg, cfg["aviso"][i]))
+            imagem = self.folha.quadro("raiz", 0) if self.folha else None
+            self.raizes.append(Raiz(x, base, cfg, cfg["aviso"][i], imagem))
 
     def boca(self) -> tuple[float, float]:
         """De onde os frutos saem: o alto da copa."""
@@ -247,16 +257,17 @@ class ArvoreAncia:
         n = cfg["quantidade"][self.etapa - 1]
         fatores = [1.0] if n == 1 else [1 - cfg["leque"], 1.0, 1 + cfg["leque"]][:n]
         for fator in fatores:
-            self.disparos.append(
-                Projetil(
-                    (x0, y0),
-                    (vx * fator, vy),
-                    (cfg["largura"], cfg["altura"]),
-                    tuple(cfg["cor"]),
-                    gravidade=g,
-                    alcance=cfg["alcance"],
-                )
+            fruto = Projetil(
+                (x0, y0),
+                (vx * fator, vy),
+                (cfg["largura"], cfg["altura"]),
+                tuple(cfg["cor"]),
+                gravidade=g,
+                alcance=cfg["alcance"],
             )
+            if self.folha is not None:
+                fruto.imagem = self.folha.quadro("fruto", 0)
+            self.disparos.append(fruto)
 
     # ---------- desenho ----------
 
@@ -268,9 +279,50 @@ class ArvoreAncia:
             return min(1.0, self.tempo_estado / self.cfg["tempo_purificacao"])
         return 0.0
 
+    @property
+    def _avisando(self) -> bool:
+        return self.balanco is not None or any(r.tempo < r.aviso for r in self.raizes)
+
+    def _desenhar_sprite(self, tela: pygame.Surface, camera, tempo: float) -> None:
+        """A árvore com o sprite: parada, sacudindo a copa, olhos acesos e purificada."""
+        f = self.folha
+        p = self._purificacao()
+        area = camera.na_tela(self.area)
+        if p >= 1:
+            quadro = f.quadro("purificada", 0)
+        elif self.balanco is not None:  # aviso dos frutos: a copa sacode
+            quadro = f.quadro("sacudindo" if int(tempo * 16) % 2 else "corrompida", 0)
+        elif self._avisando and int(tempo * 12) % 2 == 0:  # aviso das raízes: olhos piscam
+            quadro = f.quadro("olhos_acesos", 0)
+        else:
+            quadro = f.quadro("corrompida", 0)
+        lugar = quadro.get_rect(midbottom=area.midbottom)
+        if self.balanco is not None:
+            lugar.x += round(math.sin(tempo * 40) * 3)
+        tela.blit(quadro, lugar)
+        if 0 < p < 1:  # purificando: a árvore verde vai aparecendo por cima da roxa
+            verde = f.quadro("purificada", 0)
+            verde.set_alpha(round(255 * p))
+            tela.blit(verde, verde.get_rect(midbottom=area.midbottom))
+            verde.set_alpha(None)
+        if self.tempo_invulneravel > 0 and int(self.tempo_invulneravel * 30) % 2 == 0:
+            branca = f.silhueta("corrompida", 0, 1, (255, 255, 255))  # piscou: levou o golpe
+            branca.set_alpha(150)
+            tela.blit(branca, lugar)
+            branca.set_alpha(None)
+        if self.estado == EstadoChefe.PURIFICANDO:  # brilhos subindo
+            copa = pygame.Rect(lugar.x, lugar.y, lugar.width, lugar.height // 2)
+            for i in range(8):
+                y = copa.bottom - round((tempo * 120 + i * 40) % (copa.height + 120))
+                x = copa.left + 20 + i * (copa.width - 40) // 7
+                pygame.draw.rect(tela, (255, 246, 196), (x, y, 4, 4))
+
     def desenhar(self, tela: pygame.Surface, camera, tempo: float) -> None:
         for raiz in self.raizes:
             raiz.desenhar(tela, camera)
+        if self.folha is not None:
+            self._desenhar_sprite(tela, camera, tempo)
+            return
         cfg = self.cfg
         p = self._purificacao()
         cor_tronco = _misturar(cfg["cor_corrompida"], cfg["cor_purificada"], p)

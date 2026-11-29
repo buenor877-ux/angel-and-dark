@@ -53,6 +53,14 @@ class Vespa(Inimigo):
 
     # ---------- desenho ----------
 
+    def animacao(self) -> tuple[str, int]:
+        if self.derrotado:
+            return "voando", 0  # sem bater as asas
+        return "voando", int(self.tempo * self.cfg["quadros_por_segundo"])
+
+    def onde_desenhar(self, quadro: pygame.Surface, rect: pygame.Rect) -> pygame.Rect:
+        return quadro.get_rect(center=rect.center)  # voa: centrada no corpo
+
     def desenhar_detalhes(self, tela: pygame.Surface, rect: pygame.Rect) -> None:
         listra = tuple(self.cfg["cor_listra"])
         for i in (1, 2):  # duas listras pretas, de cima a baixo

@@ -1,6 +1,7 @@
 # Gerado por scripts/recortar_sprites.py (de docs/conceitos/angel_sprites_v1.png).
 # Não edite à mão: rode o script de novo. Quadro = [x, y, largura, altura] na folha.
 imagem = "assets/imagens/personagens/angel.png"
+olhando = 1  # 1 = a folha olha para a direita, -1 = para a esquerda
 
 [quadros]
 parado = [[0, 0, 31, 54], [33, 0, 31, 54], [66, 0, 31, 54], [99, 0, 31, 54]]

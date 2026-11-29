@@ -10,6 +10,7 @@ import random
 import pygame
 
 from jogo.nucleo import config
+from jogo.personagens.sprites import folha
 
 COR_CHAVE = (255, 0, 255)
 TEMPO_VOO = 0.9  # arremessado pelo soco: voa girando este tempo antes de sumir
@@ -28,6 +29,7 @@ class Inimigo:
     def __init__(self, cfg: dict, area: pygame.Rect, propriedades: dict | None = None):
         self.cfg = cfg
         self.area = pygame.Rect(area)  # território: não sai daqui
+        self.folha = folha(self.chave, "inimigos")  # None: desenha o retângulo (sem sprite)
         # Propriedades do objeto no Tiled (ex.: olhando = "direita"). Opcional.
         self.propriedades = dict(propriedades or {})
         self.cor = tuple(cfg["cor"])
@@ -59,6 +61,7 @@ class Inimigo:
         self.sugado_para = None  # (x, y) do centro do buraco negro
         self.puxao = None  # (x, y, força 0 a 1): sendo puxado agora (só muda o desenho)
         self.tostado = False  # acertado pelo raio do Dark (Parte 14)
+        self.tempo_animacao = 0.0  # relógio dos quadros do sprite (Parte 15)
 
     @property
     def vivo(self) -> bool:
@@ -81,6 +84,7 @@ class Inimigo:
 
     def atualizar(self, dt: float, solidos: list[pygame.Rect], alvo: pygame.Rect) -> None:
         self.puxao = None  # o buraco negro marca de novo, se ainda estiver puxando
+        self.tempo_animacao += dt
         if self.derrotado:
             self.tempo_derrotado = max(0.0, self.tempo_derrotado - dt)
             if self.voo is not None:  # voa em arco, atravessando tudo, até sumir
@@ -201,8 +205,44 @@ class Inimigo:
         """Tremida do desenho (o corpo não se mexe)."""
         return 0
 
+    # ---------- sprite (Parte 15) ----------
+
+    def animacao(self) -> tuple[str, int] | None:
+        """Qual quadro do sprite mostrar: (animação, número). Cada inimigo escolhe o seu."""
+        return None
+
+    def quadro_sprite(self) -> pygame.Surface | None:
+        anim = self.animacao() if self.folha is not None else None
+        if anim is None:
+            return None
+        return self.folha.quadro(anim[0], anim[1], self.olhando)
+
+    def onde_desenhar(self, quadro: pygame.Surface, rect: pygame.Rect) -> pygame.Rect:
+        """Os pés do sprite nos pés do corpo (quem voa centraliza)."""
+        return quadro.get_rect(midbottom=rect.midbottom)
+
+    @property
+    def avisando(self) -> bool:
+        """Vai atacar agora: o sprite pisca vermelho (vermelho = "vou atacar")."""
+        return False
+
+    def _desenhar_sprite(self, tela: pygame.Surface, rect: pygame.Rect, quadro) -> None:
+        lugar = self.onde_desenhar(quadro, rect)
+        if self.avisando and int(self.tempo_animacao * 16) % 2 == 0:
+            anim, i = self.animacao()
+            sil = self.folha.silhueta(anim, i, self.olhando, tuple(self.cfg["cor_aviso"]))
+            tela.blit(quadro, lugar)
+            sil.set_alpha(110)
+            tela.blit(sil, lugar)
+            sil.set_alpha(None)
+            return
+        tela.blit(quadro, lugar)
+
     def _imagem_corpo(self) -> pygame.Surface:
         """O corpo desenhado numa imagem à parte, para poder girar e esticar."""
+        quadro = self.quadro_sprite()
+        if quadro is not None:
+            return quadro
         imagem = pygame.Surface(self.rect.size)
         imagem.fill(COR_CHAVE)
         imagem.set_colorkey(COR_CHAVE)
@@ -247,6 +287,10 @@ class Inimigo:
             centro = (rect.centerx + tremida, rect.centery)
             self._desenhar_transformado(tela, centro, angulo, 1 + 0.6 * forca, 1 - 0.45 * forca)
             return
+        quadro = self.quadro_sprite()
+        if quadro is not None:
+            self._desenhar_com_sprite(tela, rect, quadro)
+            return
         if self.piscando_dano:  # branco = levou dano (vermelho é só para "vou atacar")
             # Pisca branco/marrom 20 vezes por segundo: assim não se confunde com a Angel,
             # que também é branca por enquanto.
@@ -261,6 +305,21 @@ class Inimigo:
         pygame.draw.rect(tela, self.cor_atual(), rect)
         self.desenhar_detalhes(tela, rect)
 
+    def _desenhar_com_sprite(self, tela, rect: pygame.Rect, quadro: pygame.Surface) -> None:
+        """Os mesmos estados do desenho por código, agora com o sprite."""
+        if self.piscando_dano:  # pisado: pisca branco
+            if int(self.tempo_derrotado * 40) % 2 == 0:
+                anim, i = self.animacao()
+                quadro = self.folha.silhueta(anim, i, self.olhando, tuple(self.cfg["cor_dano"]))
+            tela.blit(quadro, self.onde_desenhar(quadro, rect))
+            return
+        if self.derrotado:  # amassado: um terço da altura, grudado no chão
+            w, h = quadro.get_size()
+            amassado = pygame.transform.scale(quadro, (w + 6, max(1, h // 3)))
+            tela.blit(amassado, amassado.get_rect(midbottom=rect.midbottom))
+            return
+        self._desenhar_sprite(tela, self.forma_desenho(rect), quadro)
+
     def _desenhar_tostado(self, tela: pygame.Surface, rect: pygame.Rect) -> None:
         """Tostado pelo raio: choque roxo, o corpo fica preto e fumegando, e vira cinza.
 
@@ -271,7 +330,7 @@ class Inimigo:
         """
         p = 1 - self.tempo_derrotado / self.cfg["tempo_tostado"]
         sorteio = random.Random(int(p * 40))  # mesmo instante = mesmo desenho
-        corpo = self._imagem_corpo()
+        corpo = self._imagem_corpo().copy()
         forma = pygame.mask.from_surface(corpo)  # antes de escurecer: onde há corpo
         escuro = min(1.0, p / 0.3)
         tom = [round(255 + (c - 255) * escuro) for c in self.cfg["cor_tostado"]]
@@ -281,10 +340,11 @@ class Inimigo:
         imagem.set_colorkey(COR_CHAVE)
         forma.to_surface(imagem, setsurface=corpo, unsetcolor=None)
         sobra = 1.0 if p < 0.6 else max(0.0, 1 - (p - 0.6) / 0.4)  # o que resta do corpo
-        altura = max(1, round(rect.height * sobra))
-        corte = pygame.Rect(0, rect.height - altura, rect.width, altura)
+        w, h = imagem.get_size()
+        altura = max(1, round(h * sobra))
+        corte = pygame.Rect(0, h - altura, w, altura)
         tremida = sorteio.randint(-2, 2) if p < 0.3 else 0
-        tela.blit(imagem, (rect.x + tremida, rect.bottom - altura), corte)
+        tela.blit(imagem, (rect.centerx - w // 2 + tremida, rect.bottom - altura), corte)
         if p < 0.3:  # faíscas do choque, no roxo do raio
             for _ in range(3):
                 x = rect.x + sorteio.randint(0, rect.width)
