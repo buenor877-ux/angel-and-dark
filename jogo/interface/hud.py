@@ -1,4 +1,4 @@
-"""HUD: o que fica fixo na tela durante a fase (corações, vidas, orbes, secretos, nome da fase).
+"""HUD: o que fica fixo na tela (corações, vidas, energia, orbes, secretos, nome da fase).
 
 HUD vem de "heads-up display", o painel que o jogador vê por cima do jogo.
 """
@@ -34,7 +34,16 @@ class Hud:
     def _texto(self, texto: str, fonte: pygame.font.Font, cor=None) -> pygame.Surface:
         return fonte.render(texto, True, cor or self.cores["texto_fase"], self.cores["caixa"])
 
-    def desenhar(self, tela: pygame.Surface, vida, titulo: str, ajuda: str, placar=None) -> None:
+    def desenhar(
+        self,
+        tela: pygame.Surface,
+        vida,
+        titulo: str,
+        ajuda: str,
+        placar=None,
+        energia=None,
+        cor_energia=(200, 200, 200),
+    ) -> None:
         x, y = 12, 10
         lado = self.coracao_cheio.get_width()
         for i in range(vida.max_coracoes):
@@ -44,11 +53,29 @@ class Hud:
         texto_vidas = self._texto(f"Vidas: {vida.vidas}", self.fonte)
         tela.blit(texto_vidas, (x + vida.max_coracoes * (lado + 4) + 12, y + 6))
 
+        topo_texto = y + lado + 8
+        if energia is not None:
+            largura = vida.max_coracoes * (lado + 4) - 4
+            self._desenhar_energia(
+                tela, energia, cor_energia, pygame.Rect(x, y + lado + 6, largura, 10)
+            )
+            topo_texto += 16
         for i, linha in enumerate((titulo, ajuda)):
-            tela.blit(self._texto(linha, self.fonte_pequena), (x, y + lado + 8 + i * 20))
+            tela.blit(self._texto(linha, self.fonte_pequena), (x, topo_texto + i * 20))
 
         if placar is not None:
             self._desenhar_placar(tela, placar, lado)
+
+    def _desenhar_energia(self, tela: pygame.Surface, energia, cor, caixa: pygame.Rect) -> None:
+        """Barra de energia: moldura escura, cheia na cor do personagem.
+        Tentou atacar sem energia: a moldura pisca vermelha."""
+        aviso = energia.avisando and int(energia.tempo_aviso * 12) % 2 == 0
+        pygame.draw.rect(tela, (220, 60, 60) if aviso else self.cores["caixa"], caixa.inflate(4, 4))
+        pygame.draw.rect(tela, (60, 60, 72), caixa)
+        cheia = caixa.copy()
+        cheia.width = round(caixa.width * energia.fracao)
+        if cheia.width:
+            pygame.draw.rect(tela, cor, cheia)
 
     def _desenhar_placar(self, tela: pygame.Surface, placar, lado: int) -> None:
         """No canto direito: os secretos (achados coloridos, faltando em cinza) e as orbes."""

@@ -29,7 +29,13 @@ from jogo.nucleo import config
 from jogo.nucleo.controles import ler_comandos
 
 TEMPO_MENSAGEM = 2.0  # segundos mostrando "Fase concluída!" ou "Game Over"
-AJUDA = "Setas/A D: andar   Espaço/W: pular (e soltar o cipó)   Esc: trocar personagem"
+
+
+def texto_ajuda(personagem) -> str:
+    """A linha de ajuda do HUD, com o nome dos ataques de quem está jogando."""
+    nomes = [a["nome"] for a in personagem.ataques]
+    ataques = "   ".join(f"{t}: {n}" for t, n in zip(("J/Z", "K/X"), nomes, strict=False))
+    return f"A/D: andar   W/Espaço: pular e soltar o cipó   {ataques}   Esc: trocar"
 
 
 class EstadoFase(Enum):
@@ -53,6 +59,7 @@ class CenaFase(Cena):
         self.camera = Camera(jogo.cfg["camera"], tela, self.fase.tamanho)
         self.inimigos = [inimigos.criar(i.tipo, i.area, i.propriedades) for i in self.fase.inimigos]
         self.projeteis = []  # sementes (e depois flechas, bolas de fogo...) voando agora
+        self.golpes = []  # ataques de Angel e Dark acontecendo agora
         self._colocar_personagem(self.fase.inicio)
 
         cfg_fase = config.carregar("fases").get(nome_fase, {})
@@ -106,6 +113,7 @@ class CenaFase(Cena):
             for peca in (*self.cipos, *self.galhos_podres):
                 peca.reiniciar()
             self.projeteis.clear()  # recomeça o trecho sem semente no ar
+            self.golpes.clear()
             # Orbes e secretos já pegos continuam pegos (veja o topo do arquivo).
         else:
             self.estado = EstadoFase.FIM_DE_JOGO
@@ -141,6 +149,7 @@ class CenaFase(Cena):
         self.fase.ativar_checkpoints(p.rect)
         self._inimigos(dt, pes_antes)
         self._projeteis(dt)
+        self._golpes(dt)
         self._coletar()
 
         perigo = self.fase.perigo_tocado(p.rect)
@@ -185,6 +194,21 @@ class CenaFase(Cena):
         if cfg_geral is not None:  # pulinho uma vez só, mesmo pisando em dois
             p.quicar(cfg_geral["quique"])
 
+    def _golpes(self, dt: float) -> None:
+        """Recolhe os ataques novos do personagem e move todos os que estão acontecendo."""
+        p = self.personagem
+        self.golpes.extend(p.golpes_novos)
+        p.golpes_novos.clear()
+        for golpe in self.golpes:
+            golpe.atualizar(dt, self.fase.solidos, self.inimigos, self.projeteis)
+        self.golpes = [g for g in self.golpes if g.ativo]
+        self.projeteis = [pr for pr in self.projeteis if pr.ativo]  # rebatidas ou sugadas
+
+    @property
+    def tremor(self) -> float:
+        """Quanto a tela treme agora (os golpes pesados do Dark e o soco da Angel)."""
+        return max((g.tremor for g in self.golpes), default=0.0)
+
     def _projeteis(self, dt: float) -> None:
         """Move os projéteis; quem acerta o personagem tira 1 coração e some."""
         p = self.personagem
@@ -202,6 +226,7 @@ class CenaFase(Cena):
             if orbe.coletado or not orbe.rect.colliderect(p.rect):
                 continue
             orbe.coletado = True
+            p.energia.ganhar(p.energia.cfg["por_orbe"])
             self.efeitos.append(Estalo(orbe.rect.center, cfg["orbe"]["efeito"]))
             if self.placar.pegar_orbe():
                 p.vida.ganhar_vida()
@@ -223,6 +248,20 @@ class CenaFase(Cena):
     # ---------- desenho ----------
 
     def desenhar(self, tela: pygame.Surface) -> None:
+        # Tremor: a câmera sai um pouco do lugar só durante o desenho do mundo.
+        forca = self.tremor
+        dx = dy = 0
+        if forca:
+            dx = round(forca * (1 if int(self.tempo * 60) % 2 else -1))
+            dy = round(forca * 0.5 * (1 if int(self.tempo * 45) % 2 else -1))
+        self.camera.x += dx
+        self.camera.y += dy
+        self._desenhar_mundo(tela)
+        self.camera.x -= dx
+        self.camera.y -= dy
+        self._desenhar_interface(tela)
+
+    def _desenhar_mundo(self, tela: pygame.Surface) -> None:
         if self.fundo:
             self.fundo.desenhar(tela, self.camera)
         else:
@@ -238,19 +277,25 @@ class CenaFase(Cena):
         for projetil in self.projeteis:
             projetil.desenhar(tela, self.camera)
         self.personagem.desenhar(tela, self.camera)
+        for golpe in self.golpes:
+            golpe.desenhar(tela, self.camera)
         self.fase.desenhar_frente(tela, self.camera)  # água e folhagem (escondem secretos)
         for secreto in self.secretos:
             secreto.desenhar_brilho(tela, self.camera, self.tempo)
         for efeito in self.efeitos:
             efeito.desenhar(tela, self.camera)
 
-        # O HUD fica fixo na tela: não usa a câmera.
+    def _desenhar_interface(self, tela: pygame.Surface) -> None:
+        # O HUD fica fixo na tela: não usa a câmera (e não treme).
+        p = self.personagem
         self.hud.desenhar(
             tela,
-            self.personagem.vida,
-            f"{self.titulo} - {self.personagem.nome}",
-            AJUDA,
+            p.vida,
+            f"{self.titulo} - {p.nome}",
+            texto_ajuda(p),
             self.placar,
+            energia=p.energia,
+            cor_energia=p.cor_energia,
         )
 
         mensagens = {EstadoFase.CONCLUIDA: "Fase concluída!", EstadoFase.FIM_DE_JOGO: "Game Over"}

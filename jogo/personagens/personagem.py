@@ -11,6 +11,8 @@ import pygame
 
 from jogo.nucleo import config
 from jogo.nucleo.controles import Comandos
+from jogo.personagens.habilidades import golpes
+from jogo.personagens.habilidades.energia import Energia
 from jogo.personagens.vida import Vida
 
 
@@ -40,6 +42,7 @@ def _aproximar(valor: float, alvo: float, passo: float) -> float:
 class Personagem:
     nome = "Personagem"
     chave = ""  # nome do bloco em config/personagens.toml
+    cor_energia = (200, 200, 200)  # cor da barra de energia no HUD
 
     def __init__(self, cfg: dict, posicao: tuple[float, float]):
         self.cfg = cfg
@@ -47,6 +50,12 @@ class Personagem:
         self.rect = pygame.Rect(0, 0, cfg["largura"], cfg["altura"])
         self.inicio = posicao
         self.vida = Vida(config.carregar("personagens")["vida"])
+        poderes = config.carregar("poderes")
+        self.energia = Energia(poderes["energia"])
+        self.cfg_visual = poderes["visual"]
+        # Os 2 ataques deste personagem (vazio na classe base, que não tem poderes).
+        blocos = poderes.get(self.chave, {})
+        self.ataques = [blocos[n] for n in ("ataque1", "ataque2") if n in blocos]
         self.reiniciar()
 
     @classmethod
@@ -68,6 +77,12 @@ class Personagem:
         self.cipo = None  # o cipó em que está pendurado, ou None
         self.tempo_desde_soltar = 999.0  # acabou de soltar um cipó: não agarra de novo já
         self.embalo = False  # saiu de um cipó: mantém a velocidade até pousar
+        self.energia.encher()  # voltar ao checkpoint enche a energia, como os corações
+        self.recargas = [0.0] * len(self.ataques)  # tempo até poder usar cada ataque de novo
+        self.tempo_poder = 0.0  # > 0: asas (Angel) ou sombra (Dark) aparecendo
+        # Golpes que o personagem acabou de soltar. A cena recolhe e cuida deles,
+        # do mesmo jeito que faz com as sementes da planta.
+        self.golpes_novos: list = []
         self._sincronizar_rect()
 
     # ---------- atualização (chamada todo quadro) ----------
@@ -83,7 +98,9 @@ class Personagem:
         """`galhos`: plataformas de mão única (só seguram quem vem de cima).
         `cipos`: cipós em que dá para agarrar."""
         self.vida.atualizar(dt)
+        self.energia.atualizar(dt)
         self.tempo_desde_soltar += dt
+        self._atacar(dt, comandos)
         if self.cipo is not None:
             self._balancar(dt, comandos, plataformas)
             self._atualizar_estado()
@@ -98,6 +115,24 @@ class Personagem:
         else:
             self._tentar_agarrar(cipos)
         self._atualizar_estado()
+
+    # ---------- ataques ----------
+
+    def _atacar(self, dt: float, comandos: Comandos) -> None:
+        self.tempo_poder = max(0.0, self.tempo_poder - dt)
+        self.recargas = [max(0.0, r - dt) for r in self.recargas]
+        if self.vida.sem_controle:  # sendo empurrado: não ataca
+            return
+        for i, apertou in enumerate((comandos.ataque1, comandos.ataque2)):
+            if i >= len(self.ataques) or not apertou or self.recargas[i] > 0:
+                continue
+            cfg = self.ataques[i]
+            if not self.energia.gastar(cfg["custo"]):
+                continue  # sem energia: a barra pisca e nada acontece
+            classe = golpes.TIPOS[cfg["tipo"]]
+            self.golpes_novos.append(classe(cfg, self.rect.copy(), self.olhando))
+            self.recargas[i] = cfg["recarga"]
+            self.tempo_poder = self.cfg_visual["tempo_poder"]
 
     def levar_dano(self, origem_x: float) -> bool:
         """Perde 1 coração e é empurrado para longe de `origem_x`. False = estava invulnerável."""
@@ -277,4 +312,9 @@ class Personagem:
         if not self.vida.visivel:  # piscando depois de levar dano
             return
         rect = camera.na_tela(self.rect) if camera else self.rect
+        if self.tempo_poder > 0:
+            self.desenhar_poder(tela, rect)
         pygame.draw.rect(tela, self.cor, rect)
+
+    def desenhar_poder(self, tela: pygame.Surface, rect: pygame.Rect) -> None:
+        """O aviso visual de que um poder está sendo usado. Cada personagem faz o seu."""
