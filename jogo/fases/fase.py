@@ -1,4 +1,4 @@
-"""Uma fase: tamanho, colisão, perigos, checkpoints, itens, início, chegada e o desenho do cenário.
+"""Uma fase: tamanho, colisão, galhos, cipós, perigos, checkpoints, itens, início e chegada.
 
 A fase não sabe de onde veio (Tiled, dicionário de teste). Quem cria é o carregador_fases.py.
 """
@@ -39,6 +39,22 @@ class LugarSecreto:
     imagem: pygame.Surface | None = None
 
 
+@dataclass
+class LugarGalhoPodre:
+    """Onde fica um galho podre e o desenho dele (quem cria o galho de verdade é a cena)."""
+
+    area: pygame.Rect
+    imagem: pygame.Surface | None = None
+
+
+@dataclass
+class LugarCipo:
+    """Onde o cipó está preso (âncora) e o tamanho dele, em px."""
+
+    ancora: tuple[int, int]
+    comprimento: float
+
+
 class Checkpoint:
     """Bandeirinha que vira o novo ponto de volta quando o personagem passa por ela."""
 
@@ -69,6 +85,9 @@ class Fase:
         inimigos: list[LugarInimigo] | None = None,
         orbes: list[tuple[int, int]] | None = None,
         secretos: list[LugarSecreto] | None = None,
+        galhos: list[pygame.Rect] | None = None,
+        galhos_podres: list[LugarGalhoPodre] | None = None,
+        cipos: list[LugarCipo] | None = None,
         desenho: pygame.Surface | None = None,
         desenho_frente: pygame.Surface | None = None,
         nome: str = "",
@@ -77,8 +96,13 @@ class Fase:
         self.inicio = inicio  # posição dos PÉS do personagem no começo
         self.chegada = chegada
         self.plataformas = plataformas  # retângulos sólidos (já juntados)
+        self.galhos = galhos or []  # de mão única: pisa em cima, atravessa por baixo
+        self.galhos_podres = galhos_podres or []  # como o galho, mas cai depois de pisado
+        self.cipos = cipos or []
         # Superfícies = topos onde dá para pisar. Usadas para conferir o alcance.
-        self.superficies = superficies if superficies is not None else plataformas
+        if superficies is None:
+            superficies = plataformas + self.galhos + [g.area for g in self.galhos_podres]
+        self.superficies = superficies
         self.perigos = perigos or []  # encostou, leva dano
         self.checkpoints = sorted(checkpoints or [], key=lambda c: c.rect.x)
         self.inimigos = sorted(inimigos or [], key=lambda i: i.area.x)
@@ -109,6 +133,9 @@ class Fase:
             inimigos=[_lugar_inimigo(i) for i in dados.get("inimigos", [])],
             orbes=[tuple(o) for o in dados.get("orbes", [])],
             secretos=[LugarSecreto(pygame.Rect(*s)) for s in dados.get("secretos", [])],
+            galhos=[pygame.Rect(*g) for g in dados.get("galhos", [])],
+            galhos_podres=[LugarGalhoPodre(pygame.Rect(*g)) for g in dados.get("podres", [])],
+            cipos=[LugarCipo(tuple(c[:2]), c[2]) for c in dados.get("cipos", [])],
         )
 
     @property
@@ -156,7 +183,7 @@ class Fase:
             tela.blit(self.desenho, (0, 0), self._area(tela, camera))
         else:
             # Sem desenho (fases de teste): retângulos simples.
-            for p in self.plataformas:
+            for p in self.plataformas + self.galhos:
                 pygame.draw.rect(tela, cores["plataforma"], camera.na_tela(p))
             for p in self.perigos:
                 pygame.draw.rect(tela, cores["perigo"], camera.na_tela(p))

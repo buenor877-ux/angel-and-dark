@@ -1,0 +1,29 @@
+# Números das peças de cenário da Parte 10: cipó e galho podre.
+# Distâncias em pixels da tela (já com a escala 2 do mapa), tempos em segundos.
+# ONDE cada peça fica é desenhado no Tiled (veja jogo/fases/carregador_fases.py).
+
+# Cipó: um pêndulo. O personagem agarra ao encostar nele no ar e solta com o pulo.
+[cipo]
+gravidade = 1500                 # puxa o balanço para baixo (menos que a do pulo: balanço mais "cheio")
+forca_balanco = 1100             # empurrão de quem segura a direção EM QUE já está indo
+amortecimento = 0.12             # perda de embalo por segundo (sem empurrar, ele vai parando)
+angulo_max = 72                  # graus: o cipó não passa disto para nenhum lado
+comprimento_min = 44             # agarrou perto da âncora: fica pelo menos a esta distância
+mao = 6                          # a mão fica 6 px abaixo do alto da cabeça
+impulso_soltar = 280             # o pulo ao soltar: impulso extra para cima
+velocidade_soltar_max = 420      # limite da velocidade ao soltar (para não "atirar" longe demais)
+tempo_sem_pegar = 0.30           # depois de soltar, não agarra de novo logo em seguida
+brisa = 30                       # parado, ele balança de leve: mostra que dá para pegar
+grossura = 4
+cor = [74, 120, 52]              # verde-escuro, diferente das folhas do fundo
+cor_borda = [40, 64, 32]
+cor_folha = [120, 186, 72]
+folha_a_cada = 26                # uma folhinha a cada 26 px de cipó
+
+# Galho podre: aguenta um instante. Pisou, ele treme, cai e depois volta.
+[galho_podre]
+tempo_tremendo = 0.45            # tempo entre pisar e cair: dá para passar correndo
+tremor = 2                       # px que ele sacode enquanto treme
+gravidade_queda = 1400
+tempo_volta = 3.0                # depois de cair, volta ao lugar
+escurecer = [176, 140, 120]      # multiplica a cor do galho: mais escuro e marrom, parece podre
