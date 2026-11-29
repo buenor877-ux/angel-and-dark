@@ -59,6 +59,9 @@ class Javali(Inimigo):
         self.vel_x = 0.0
 
     def _mudar(self, estado: EstadoJavali, tempo: float) -> None:
+        sons = {EstadoJavali.AVISO: "inimigos/bufar", EstadoJavali.INVESTIDA: "inimigos/investida"}
+        if estado in sons:
+            self.sons.append(sons[estado])
         self.estado = estado
         self.cronometro = tempo
         self.vel_x = 0.0

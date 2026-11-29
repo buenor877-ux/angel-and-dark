@@ -22,6 +22,7 @@ tempo_poder = 0.35               # asas (Angel) e sombra (Dark) aparecem por est
 # Angel: ágil e de longe (docs/05). Ataques rápidos e baratos.
 # ---------------------------------------------------------------------------------
 [angel.ataque1]
+som = "personagens/luz"
 nome = "Luz"
 tipo = "disparo_luz"
 custo = 10
@@ -35,6 +36,7 @@ cor = [255, 246, 196]
 cor_borda = [140, 210, 255]      # o azul-claro da paleta dela
 
 [angel.ataque2]
+som = "personagens/soco"
 nome = "Força"
 tipo = "soco"
 custo = 25
@@ -55,6 +57,7 @@ onda_raio = 70                   # tamanho da onda de choque do estrondo
 # mas acertam vários de uma vez e fazem a tela tremer.
 # ---------------------------------------------------------------------------------
 [dark.ataque1]
+som = "personagens/raio"
 nome = "Raio"
 tipo = "raio_negro"
 custo = 15
@@ -70,6 +73,7 @@ zigue = 10                       # px que a descarga elétrica sobe e desce (Par
 tremor = 4
 
 [dark.ataque2]
+som = "personagens/esfera"
 nome = "Escuridão"
 tipo = "esfera_negra"
 custo = 35
@@ -93,6 +97,7 @@ tremor = 2
 # custo_por_segundo = poderes de segurar a tecla: gastam enquanto estão ligados.
 # ---------------------------------------------------------------------------------
 [angel.poder1]
+som = "personagens/teletransporte"
 nome = "Teletransporte"
 tipo = "teletransporte"
 custo = 30
@@ -102,6 +107,7 @@ cor = [255, 246, 196]
 cor_borda = [140, 210, 255]
 
 [angel.poder2]
+som = "personagens/inteligencia"
 nome = "Inteligência"
 tipo = "inteligencia"
 custo = 25
@@ -110,6 +116,7 @@ duracao = 5.0                    # revela plataformas ocultas e secretos por 5 s
 cor = [140, 210, 255]
 
 [dark.poder1]
+som = "personagens/velocidade"
 nome = "Velocidade"
 tipo = "supervelocidade"
 custo_por_segundo = 25
@@ -117,6 +124,7 @@ multiplicador = 1.7              # corre 70% mais rápido (e pula mais longe)
 cor = [170, 90, 255]
 
 [dark.poder2]
+som = "personagens/sombra"
 nome = "Sombra"
 tipo = "sombra"
 custo_por_segundo = 12

@@ -62,6 +62,7 @@ class Planta(Inimigo):
         if self.folha is not None:
             semente.imagem = self.folha.quadro("semente", 0)
         self.disparos.append(semente)
+        self.sons.append("inimigos/cuspe")
 
     # ---------- desenho ----------
 

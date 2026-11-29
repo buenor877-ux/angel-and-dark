@@ -45,7 +45,10 @@ class Dark(Personagem):
 
         # Supervelocidade: segurando a tecla, enquanto tiver energia (não vale como sombra).
         quer_veloz = comandos.poder1_segurado and livre and not self.sombra
+        estava_veloz = self.veloz
         self.veloz = quer_veloz and self.energia.gastar(cfg_veloz["custo_por_segundo"] * dt)
+        if self.veloz and not estava_veloz:
+            self.sons.append(cfg_veloz["som"])
 
         if self.veloz:
             self.multiplicador_velocidade = cfg_veloz["multiplicador"]
@@ -66,6 +69,7 @@ class Dark(Personagem):
         if ligar and not self.sombra:
             self._mudar_altura(altura_sombra)
             self.sombra = True
+            self.sons.append(self.poderes[1]["som"])
         elif not ligar and self.sombra:
             em_pe = pygame.Rect(
                 self.rect.x, self.rect.bottom - altura_normal, self.rect.width, altura_normal

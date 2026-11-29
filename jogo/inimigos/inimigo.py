@@ -56,6 +56,7 @@ class Inimigo:
         # Projéteis que o inimigo acabou de atirar. A cena recolhe e cuida deles
         # (assim a semente continua voando mesmo depois que a planta é derrotada).
         self.disparos: list = []
+        self.sons: list[str] = []  # a cena recolhe e toca (Parte 16)
         # Como ele caiu (Parte 12): None = pisão; senão, voou longe ou foi sugado.
         self.voo = None  # [vel_x, vel_y] do arremesso
         self.sugado_para = None  # (x, y) do centro do buraco negro
@@ -182,16 +183,21 @@ class Inimigo:
         `tostar` = True: o raio do Dark deixa tostado (choque, preto, fumaça, cinza).
         """
         self.derrotar()
+        som = "inimigos/pisao"  # a luz da Angel: cai como no pisão
         if arremesso is not None:
+            som = "inimigos/arremessado"
             self.voo = list(arremesso)
             self.tempo_derrotado = TEMPO_VOO
         elif sugar_para is not None:
             self.sugado_para = sugar_para
             self.tempo_derrotado = TEMPO_SUGADO
+            som = "inimigos/sugado"
         elif tostar:
+            som = "inimigos/tostado"
             self.tostado = True
             self.vel_y = 0.0  # se estava voando, começa a cair daqui
             self.tempo_derrotado = self.cfg["tempo_tostado"]
+        self.sons.append(som)
 
     def machuca(self, rect: pygame.Rect) -> bool:
         return self.vivo and rect.colliderect(self.rect)
