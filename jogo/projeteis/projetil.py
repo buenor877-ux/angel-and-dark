@@ -33,6 +33,7 @@ class Projetil:
         self.cor = cor
         self.percorrido = 0.0
         self.ativo = True
+        self.imagem: pygame.Surface | None = None  # sprite (Parte 15); sem ele, uma bolinha
 
     @classmethod
     def de_config(cls, cfg: dict, centro: tuple[float, float], direcao: int) -> "Projetil":
@@ -73,6 +74,9 @@ class Projetil:
         if not self.ativo:
             return
         rect = camera.na_tela(self.rect)
+        if self.imagem is not None:
+            tela.blit(self.imagem, self.imagem.get_rect(center=rect.center))
+            return
         pygame.draw.ellipse(tela, self.cor, rect)
         # Um pontinho escuro: a semente tem "cara" e não some no fundo claro.
         pygame.draw.ellipse(tela, (40, 30, 20), rect.inflate(-rect.width // 2, -rect.height // 2))

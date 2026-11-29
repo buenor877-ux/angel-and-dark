@@ -13,6 +13,7 @@ from jogo.nucleo import config
 from jogo.nucleo.controles import Comandos
 from jogo.personagens.habilidades import golpes
 from jogo.personagens.habilidades.energia import Energia
+from jogo.personagens.sprites import folha
 from jogo.personagens.vida import Vida
 
 
@@ -53,6 +54,8 @@ class Personagem:
         poderes = config.carregar("poderes")
         self.energia = Energia(poderes["energia"])
         self.cfg_visual = poderes["visual"]
+        self.cfg_animacao = config.carregar("personagens")["animacao"]
+        self.folha = folha(self.chave)  # None: ainda sem sprite (desenha o retângulo)
         # Os 2 ataques deste personagem (vazio na classe base, que não tem poderes).
         blocos = poderes.get(self.chave, {})
         self.ataques = [blocos[n] for n in ("ataque1", "ataque2") if n in blocos]
@@ -81,6 +84,8 @@ class Personagem:
         self.energia.encher()  # voltar ao checkpoint enche a energia, como os corações
         self.recargas = [0.0] * len(self.ataques)  # tempo até poder usar cada ataque de novo
         self.tempo_poder = 0.0  # > 0: asas (Angel) ou sombra (Dark) aparecendo
+        self.tempo_animacao = 0.0  # relógio da animação (parado, correndo)
+        self.ataque_animado = None  # (qual ataque, tempo que falta) para a pose de ataque
         # Golpes que o personagem acabou de soltar. A cena recolhe e cuida deles,
         # do mesmo jeito que faz com as sementes da planta.
         self.golpes_novos: list = []
@@ -107,6 +112,7 @@ class Personagem:
         `cipos`: cipós em que dá para agarrar."""
         self.vida.atualizar(dt)
         self.energia.atualizar(dt)
+        self._contar_animacao(dt)
         self.tempo_desde_soltar += dt
         self.recargas_poder = [max(0.0, r - dt) for r in self.recargas_poder]
         self.usar_poderes(dt, comandos, plataformas)
@@ -156,6 +162,7 @@ class Personagem:
             self.golpes_novos.append(classe(cfg, self.rect.copy(), self.olhando))
             self.recargas[i] = cfg["recarga"]
             self.tempo_poder = self.cfg_visual["tempo_poder"]
+            self.ataque_animado = (f"ataque{i + 1}", self.cfg_animacao["tempo_ataque"])
 
     def levar_dano(self, origem_x: float) -> bool:
         """Perde 1 coração e é empurrado para longe de `origem_x`. False = estava invulnerável."""
@@ -329,6 +336,49 @@ class Personagem:
         self.rect.x = round(self.x)
         self.rect.y = round(self.y)
 
+    # ---------- animação (Parte 14) ----------
+
+    def _contar_animacao(self, dt: float) -> None:
+        correndo = abs(self.vel_x) / self.cfg["velocidade"] if self.estado == Estado.ANDANDO else 1
+        self.tempo_animacao += dt * max(correndo, 0.5)  # anda devagar: as pernas também
+        if self.ataque_animado is not None:
+            nome, falta = self.ataque_animado
+            self.ataque_animado = (nome, falta - dt) if falta > dt else None
+
+    def animacao(self) -> tuple[str, int]:
+        """Qual quadro mostrar agora: (animação, número do quadro)."""
+        cfg = self.cfg_animacao
+        if self.vida.sem_controle:  # o empurrão de quem levou dano
+            return "dano", 0
+        if self.estado == Estado.PENDURADO:
+            return "cipo", 0
+        if self.ataque_animado is not None:
+            nome, falta = self.ataque_animado
+            feito = 1 - falta / cfg["tempo_ataque"]
+            return nome, min(2, int(feito * 3))  # 3 quadros: prepara, solta, segura
+        if self.estado == Estado.PULANDO:
+            return "pulo", 0
+        if self.estado == Estado.CAINDO:
+            return "pulo", 1
+        if self.estado == Estado.ANDANDO:
+            return "correndo", int(self.tempo_animacao * cfg["quadros_por_segundo_correndo"])
+        return "parado", int(self.tempo_animacao * cfg["quadros_por_segundo_parado"])
+
+    def quadro_atual(self) -> pygame.Surface | None:
+        if self.folha is None:
+            return None
+        anim, i = self.animacao()
+        return self.folha.quadro(anim, i, self.olhando)
+
+    def onde_desenhar(self, quadro: pygame.Surface, rect: pygame.Rect) -> pygame.Rect:
+        """Pés do sprite nos pés do corpo; pendurado, as mãos no alto do corpo (no cipó)."""
+        lugar = quadro.get_rect()
+        if self.estado == Estado.PENDURADO:
+            lugar.midtop = (rect.centerx, rect.top)
+        else:
+            lugar.midbottom = (rect.centerx, rect.bottom)
+        return lugar
+
     # ---------- desenho ----------
 
     def desenhar(self, tela: pygame.Surface, camera=None) -> None:
@@ -340,7 +390,11 @@ class Personagem:
         self.desenhar_corpo(tela, rect)
 
     def desenhar_corpo(self, tela: pygame.Surface, rect: pygame.Rect) -> None:
-        pygame.draw.rect(tela, self.cor, rect)
+        quadro = self.quadro_atual()
+        if quadro is None:
+            pygame.draw.rect(tela, self.cor, rect)
+            return
+        tela.blit(quadro, self.onde_desenhar(quadro, rect))
 
     def desenhar_poder(self, tela: pygame.Surface, rect: pygame.Rect) -> None:
         """O aviso visual de que um poder está sendo usado. Cada personagem faz o seu."""

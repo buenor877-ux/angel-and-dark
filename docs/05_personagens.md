@@ -69,3 +69,24 @@ Ver `04_fases_angel_and_dark.md` e `conceitos/kaothar_conceito_v1.png`.
 
 Motivo: é o mais simples, e as fases funcionam igual para os dois.
 **Pode ser revisto mais para frente**, para dar identidade a cada um, mas de forma equilibrada (diferença pequena, de uns 10 a 15%, para a supervelocidade da Dark continuar especial). Se for revisto, basta escrever o número diferente no bloco do personagem em `config/personagens.toml`. A regra de alcance das fases passa a usar o pulo de quem alcança menos, e o teste já faz essa conta.
+
+## Sprites do jogo (Parte 14, 29/11/2026)
+Gerados no ChatGPT a partir das fichas (anexando a ficha de cada um). Folhas: `conceitos/angel_sprites_v1.png` e `conceitos/dark_sprites_v1.png`. O `scripts/recortar_sprites.py` recorta e monta as do jogo em `assets/imagens/personagens/`.
+
+Regras do pedido (servem para gerar a v2 ou outros personagens):
+- pixel art 16-bit, **de lado e virado para a direita**, mesmo tamanho em todos os quadros;
+- **fundo magenta liso (#FF00FF)**, sem sombra no chão, sem texto e sem moldura (é a cor que o jogo usa como vazio);
+- **quadros sem se encostar** (o script acha cada um sozinho);
+- **sem asas, lobo ou efeitos** nos quadros: o jogo desenha os dele por cima.
+
+Linhas pedidas: parado (4), correndo (6), pulo (subindo e caindo), ataque 1 (3), ataque 2 (3), pendurado no cipó (1), levando dano (1). Só o Dark: sombra rastejando (2).
+
+## Sprites dos inimigos e da Árvore Anciã (Parte 15, 29/11/2026)
+Gerados no ChatGPT anexando a folha de sprites da Angel (para copiar o estilo de pixel art). Folhas: `conceitos/inimigos_sprites_v1.png` e `conceitos/arvore_ancia_sprites_v1.png`.
+- As mesmas regras dos personagens (fundo magenta, quadros separados, sem efeitos), mas os inimigos ficam **virados para a esquerda** (vêm na direção do jogador). A Árvore fica **de frente**.
+- Linhas pedidas:
+  - javali: andando (4), bufando antes de investir (2), investindo (4);
+  - planta: parada (2), cuspindo (3), a semente (1);
+  - vespa: voando (3);
+  - Árvore: corrompida, sacudindo a copa, olhos acesos, purificada, a raiz e o fruto.
+- O que **não** vem da arte: o amassado do pisão, o voo do soco, o buraco negro sugando e o tostado do raio. O jogo faz tudo isso com o próprio sprite de cada inimigo.

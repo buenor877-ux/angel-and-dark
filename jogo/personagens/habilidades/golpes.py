@@ -10,13 +10,16 @@ Regras de todo golpe:
   com 1 golpe; o sub-chefe vai descontar o dano da vida dele;
 - `tremor` diz quanto a tela treme agora (0 = nada).
 
-Tudo é desenhado com formas de cor cheia, sem transparência (leve na web).
+Tudo é desenhado com formas de cor cheia, sem transparência por pixel (leve na web).
+O brilho (Parte 15) soma cor na tela, como luz: ver habilidades/efeitos.py.
 """
 
 import math
 import random
 
 import pygame
+
+from jogo.personagens.habilidades.efeitos import brilho, estrela, faiscas
 
 DURACAO_ONDA = 0.30  # tempo da onda de choque do soco (o "estrondo")
 
@@ -43,8 +46,9 @@ class Golpe:
     def _acertar(self, inimigo, **efeito) -> bool:
         """Acerta `inimigo` se ele ainda está vivo e não foi acertado por este golpe.
 
-        `efeito` diz como ele cai: arremesso=(vx, vy) (voa longe) ou
-        sugar_para=(x, y) (encolhe girando para dentro do buraco negro).
+        `efeito` diz como ele cai: arremesso=(vx, vy) (voa longe),
+        sugar_para=(x, y) (encolhe girando para dentro do buraco negro) ou
+        tostar=True (o raio deixa tostado).
         """
         if not inimigo.vivo or id(inimigo) in self.atingidos:
             return False
@@ -90,15 +94,22 @@ class DisparoLuz(Golpe):
                 return
 
     def desenhar(self, tela, camera) -> None:
+        """Uma bola de luz com brilho em volta e um rastro de estrelinhas."""
         r = camera.na_tela(self.rect)
-        pygame.draw.ellipse(tela, self.cfg["cor_borda"], r)
-        pygame.draw.ellipse(tela, self.cfg["cor"], r.inflate(-6, -4))
-        # Rastro: dois risquinhos atrás do disparo.
-        atras = r.left if self.direcao > 0 else r.right
-        for i, comprimento in enumerate((14, 8)):
-            y = r.centery - 2 + i * 4
-            x2 = atras - self.direcao * comprimento
-            pygame.draw.line(tela, self.cfg["cor_borda"], (atras, y), (x2, y), 2)
+        cor, borda = self.cfg["cor"], self.cfg["cor_borda"]
+        sorteio = random.Random(int(self.tempo * 40))
+        for i in range(6):  # rastro: brilhos cada vez menores atrás
+            x = r.centerx - self.direcao * (8 + i * 9)
+            y = r.centery + sorteio.randint(-3, 3)
+            brilho(tela, (x, y), 10 - i, borda, 0.7 - i * 0.1)
+            if i % 2:
+                estrela(tela, (x, y), 4 - i // 2, cor)
+        brilho(tela, r.center, 26, borda, 0.9)
+        brilho(tela, r.center, 14, cor, 1.0)
+        pygame.draw.ellipse(tela, borda, r)
+        pygame.draw.ellipse(tela, cor, r.inflate(-6, -4))
+        pygame.draw.ellipse(tela, (255, 255, 255), r.inflate(-12, -6))
+        estrela(tela, r.center, 7 + sorteio.randint(0, 3), (255, 255, 255))
 
 
 class Soco(Golpe):
@@ -161,9 +172,12 @@ class Soco(Golpe):
             else round(r.right - r.width * (0.3 + 0.5 * p)),
             r.centery,
         )
-        pygame.draw.rect(tela, self.cfg["cor"], punho)
-        # Linhas de impacto saindo do punho.
+        brilho(tela, punho.center, 24, self.cfg["cor"], 0.8)
+        pygame.draw.circle(tela, self.cfg["cor"], punho.center, 10)
+        pygame.draw.circle(tela, (255, 255, 255), punho.center, 5)
+        # Linhas de velocidade atrás do punho e de impacto na frente.
         frente = punho.right if self.direcao > 0 else punho.left
+        atras = punho.left if self.direcao > 0 else punho.right
         for dy in (-12, 0, 12):
             x2 = frente + self.direcao * (8 + round(10 * p))
             pygame.draw.line(
@@ -173,12 +187,20 @@ class Soco(Golpe):
                 (x2, punho.centery + dy),
                 2,
             )
+        for dy in (-7, 0, 7):
+            x2 = atras - self.direcao * (10 + round(14 * p))
+            pygame.draw.line(
+                tela, self.cfg["cor"], (atras, punho.centery + dy), (x2, punho.centery + dy), 2
+            )
 
     def _desenhar_onda(self, tela, r: pygame.Rect) -> None:
         """O estrondo: dois anéis que crescem, faíscas e poeira saindo do ponto do impacto."""
         p = min(1.0, (self.tempo - self.tempo_impacto) / DURACAO_ONDA)
         centro = (r.centerx + self.direcao * r.width // 4, r.centery)
         raio = self.cfg["onda_raio"]
+        brilho(tela, centro, raio * (0.6 + 0.6 * p), self.cfg["cor"], 1 - p)  # o clarão
+        brilho(tela, centro, raio * 0.4, (255, 255, 255), (1 - p) * 0.8)
+        faiscas(tela, centro, p, 14, raio * 1.2, (255, 246, 196), id(self) % 9973, 4)
         pygame.draw.circle(tela, (255, 255, 255), centro, max(3, round(raio * p)), 3)
         pygame.draw.circle(tela, self.cfg["cor"], centro, max(2, round(raio * 0.6 * p)), 2)
         for i in range(8):
@@ -219,12 +241,17 @@ class Lampejo(Golpe):
             largura = max(2, round(r.width * escala))
             faixa = pygame.Rect(0, 0, largura, r.height + 8)
             faixa.center = r.center
+            forca = 1 - p if fechando else min(1.0, p * 2) * (1 - p * 0.5)
+            brilho(tela, r.center, r.height * 0.9, self.cfg["cor_borda"], forca)
             pygame.draw.rect(tela, self.cfg["cor_borda"], faixa)
             pygame.draw.rect(tela, self.cfg["cor"], faixa.inflate(-4, -4))
-            for i in range(4):  # brilhos subindo
-                y = r.bottom - round((i * 13 + p * 40) % r.height)
-                x = r.centerx + (-1) ** i * (6 + i * 3)
-                pygame.draw.rect(tela, self.cfg["cor"], (x - 2, y - 2, 4, 4))
+            for i in range(6):  # penas de luz: sobem girando de leve
+                y = r.bottom - round((i * 11 + p * 50) % (r.height + 10))
+                x = r.centerx + round(math.sin(p * 9 + i) * (8 + i * 2))
+                pena = pygame.Rect(0, 0, 4, 9)
+                pena.center = (x, y)
+                pygame.draw.ellipse(tela, (255, 255, 255) if i % 2 else self.cfg["cor"], pena)
+                estrela(tela, (x + 6, y - 4), 3, self.cfg["cor"])
 
 
 # ---------------------------------------------------------------------------------
@@ -274,7 +301,7 @@ class RaioNegro(Golpe):
         if self.disparando:
             for inimigo in inimigos:
                 if inimigo.rect.colliderect(self.rect):
-                    self._acertar(inimigo)
+                    self._acertar(inimigo, tostar=True)
         if self.tempo >= cfg["preparo"] + cfg["duracao"]:
             self.ativo = False
 
@@ -296,6 +323,9 @@ class RaioNegro(Golpe):
         if len(pontos) < 2:
             return
         grossura = self.cfg["grossura"]
+        for x, y in pontos[::2]:  # o brilho violeta em volta da descarga
+            brilho(tela, (x, y), 22, self.cfg["cor_borda"], 0.45)
+        brilho(tela, pontos[-1], 30, self.cfg["cor_borda"], 0.8)  # onde a descarga bate
         pygame.draw.lines(tela, self.cfg["cor"], False, pontos, grossura)  # corpo roxo-escuro
         pygame.draw.lines(
             tela, self.cfg["cor_borda"], False, pontos, max(2, grossura // 4)
@@ -306,6 +336,13 @@ class RaioNegro(Golpe):
                 y + sorteio.choice((-1, 1)) * zigue * 2,
             )
             pygame.draw.line(tela, self.cfg["cor_borda"], (x, y), ponta, 2)
+        # Faíscas saltando da ponta e da mão.
+        faiscas(
+            tela, pontos[-1], (self.tempo * 6) % 1, 6, 26, (220, 170, 255), int(self.tempo * 30)
+        )
+        faiscas(
+            tela, pontos[0], (self.tempo * 8) % 1, 4, 14, (220, 170, 255), int(self.tempo * 30) + 7
+        )
 
 
 class EsferaNegra(Golpe):
@@ -376,19 +413,39 @@ class EsferaNegra(Golpe):
         cfg = self.cfg
         cx, cy = self.centro
         cx, cy = cx - round(camera.x), cy - round(camera.y)
-        if not self.aberto:
-            pygame.draw.circle(tela, cfg["cor_borda"], (cx, cy), cfg["raio_esfera"] + 2)
-            pygame.draw.circle(tela, cfg["cor"], (cx, cy), cfg["raio_esfera"])
+        borda, escuro = cfg["cor_borda"], cfg["cor"]
+        if not self.aberto:  # a esfera voando, com fiapos girando em volta
+            brilho(tela, (cx, cy), cfg["raio_esfera"] * 3, borda, 0.7)
+            for i in range(3):
+                a = self.tempo * 14 + i * 2.1
+                ponto = (cx + math.cos(a) * 13, cy + math.sin(a) * 13)
+                pygame.draw.circle(tela, borda, (round(ponto[0]), round(ponto[1])), 2)
+            pygame.draw.circle(tela, borda, (cx, cy), cfg["raio_esfera"] + 2)
+            pygame.draw.circle(tela, escuro, (cx, cy), cfg["raio_esfera"])
             return
-        # Buraco negro: anéis que encolhem em direção ao centro (o "sugar").
+        # Buraco negro: anéis que encolhem e partículas em espiral caindo no centro.
         p = self.tempo_aberto
+        fim = min(1.0, (cfg["duracao"] - p) / 0.2)  # fecha nos últimos instantes
+        abre = min(1.0, p / 0.15)
+        forca = abre * fim
+        brilho(tela, (cx, cy), cfg["raio_puxao"] * 0.7, borda, 0.35 * forca)
         for i in range(3):
             fase = (p * 1.6 + i / 3) % 1.0
-            raio = round(cfg["raio_puxao"] * (1 - fase))
+            raio = round(cfg["raio_puxao"] * (1 - fase) * forca)
             if raio > cfg["raio_centro"]:
-                pygame.draw.circle(tela, cfg["cor_borda"], (cx, cy), raio, 2)
-        pygame.draw.circle(tela, cfg["cor_borda"], (cx, cy), cfg["raio_centro"] + 3)
-        pygame.draw.circle(tela, cfg["cor"], (cx, cy), cfg["raio_centro"])
+                pygame.draw.circle(tela, borda, (cx, cy), raio, 2)
+        for i in range(26):  # espiral: cada partícula gira e cai para o centro
+            fase = (p * 0.9 + i / 26) % 1.0
+            raio = cfg["raio_centro"] + (cfg["raio_puxao"] - cfg["raio_centro"]) * (1 - fase)
+            a = i * 2.4 + fase * 7
+            x, y = cx + math.cos(a) * raio * forca, cy + math.sin(a) * raio * 0.55 * forca
+            cor = (230, 200, 255) if i % 3 == 0 else borda
+            lado = 3 + (i % 2)
+            pygame.draw.rect(tela, cor, (round(x) - lado // 2, round(y) - lado // 2, lado, lado))
+        centro = max(2, round((cfg["raio_centro"] + 3) * forca))
+        pygame.draw.circle(tela, borda, (cx, cy), centro)
+        pygame.draw.circle(tela, escuro, (cx, cy), max(1, centro - 3))
+        pygame.draw.circle(tela, (230, 200, 255), (cx, cy), centro, 1)  # o anel de luz
 
 
 TIPOS = {

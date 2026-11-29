@@ -65,6 +65,20 @@ class Javali(Inimigo):
 
     # ---------- desenho ----------
 
+    def animacao(self) -> tuple[str, int]:
+        t, q = self.tempo_animacao, self.cfg["quadros_por_segundo"]
+        if self.estado == EstadoJavali.AVISO:
+            return "aviso", int(t * q["aviso"])
+        if self.estado == EstadoJavali.INVESTIDA:
+            return "investindo", int(t * q["investindo"])
+        if self.estado == EstadoJavali.PATRULHA and abs(self.vel_x) > 1:
+            return "andando", int(t * q["andando"])
+        return "andando", 0  # parado (descansando)
+
+    @property
+    def avisando(self) -> bool:
+        return self.estado == EstadoJavali.AVISO
+
     def cor_atual(self) -> tuple:
         if self.estado in (EstadoJavali.AVISO, EstadoJavali.INVESTIDA):
             return tuple(self.cfg["cor_aviso"])

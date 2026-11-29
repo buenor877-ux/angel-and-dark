@@ -225,7 +225,7 @@ def test_golpe_acerta_cada_inimigo_uma_vez_so(poderes):
         def __init__(self, rect):
             self.rect, self.vida, self.vivo = rect, 10, True
 
-        def levar_golpe(self, dano):
+        def levar_golpe(self, dano, **efeito):
             self.vida -= dano
 
     p = parado(Dark)

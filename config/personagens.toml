@@ -26,6 +26,13 @@ cor = [245, 245, 255]            # branco provisório
 [dark]
 cor = [140, 70, 210]             # roxo provisório (preto sumiria no fundo escuro)
 
+# Animação dos sprites (Parte 14). As folhas vêm de scripts/recortar_sprites.py.
+[animacao]
+quadros_por_segundo_parado = 4   # respirando
+quadros_por_segundo_correndo = 12  # na velocidade normal; mais rápido, as pernas aceleram
+tempo_ataque = 0.24              # quanto dura a pose de ataque (3 quadros)
+quadros_por_segundo_sombra = 6   # o Dark rastejando como sombra
+
 # Sistema de vida (aprovado em 28/11, docs/03). Vale para os dois personagens.
 [vida]
 coracoes = 3                     # dano tira 1; zerou, perde 1 vida

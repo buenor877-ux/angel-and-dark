@@ -11,6 +11,7 @@ Movimento herdado de Personagem. Números em config/poderes.toml.
 
 import pygame
 
+from jogo.personagens.habilidades.efeitos import brilho
 from jogo.personagens.habilidades.golpes import Lampejo
 from jogo.personagens.personagem import Personagem
 
@@ -70,20 +71,34 @@ class Angel(Personagem):
         """Asas de luz atrás dela enquanto usa um poder (docs/05)."""
         abertura = min(1.0, self.tempo_poder / self.cfg_visual["tempo_poder"] * 2)
         largura = round(26 * abertura)
-        ombro = rect.top + 10
+        ombro = (rect.centerx, rect.top + 14)
+        brilho(tela, ombro, 30 + largura, COR_ASA_BORDA, 0.5 * abertura)
         for lado in (-1, 1):
-            base = rect.centerx + lado * 6
-            ponta = (base + lado * (rect.width // 2 + largura), ombro - 14)
-            asa = [
-                (base, ombro),
-                ponta,
-                (base + lado * (rect.width // 2 + largura // 2), ombro + 22),
-            ]
-            pygame.draw.polygon(tela, COR_ASA, asa)
-            pygame.draw.lines(tela, COR_ASA_BORDA, True, asa, 2)
+            # 3 camadas de penas, das compridas (atrás) às curtas (na frente).
+            for camada, (comprimento, queda, cor) in enumerate(
+                ((1.0, 26, COR_ASA_BORDA), (0.8, 20, COR_ASA), (0.55, 14, (255, 255, 255)))
+            ):
+                alcance = (rect.width // 2 + largura) * comprimento
+                base = (ombro[0] + lado * 4, ombro[1] + camada * 2)
+                pena = []
+                for i in range(5):  # a ponta de cada pena, em leque
+                    t = i / 4
+                    pena.append(
+                        (
+                            round(base[0] + lado * alcance * (1 - t * 0.35)),
+                            round(base[1] - 14 * (1 - t) * comprimento + queda * t),
+                        )
+                    )
+                asa = [base, *pena]
+                pygame.draw.polygon(tela, cor, asa)
+                pygame.draw.lines(tela, COR_ASA_BORDA, False, asa, 1)
 
     def desenhar_corpo(self, tela: pygame.Surface, rect: pygame.Rect) -> None:
         super().desenhar_corpo(tela, rect)
-        if self.visao_ativa:  # olhos acesos em azul-claro enquanto enxerga o escondido
-            olho = rect.right - 12 if self.olhando > 0 else rect.left + 6
-            pygame.draw.rect(tela, COR_ASA_BORDA, (olho, rect.top + 10, 6, 4))
+        if self.visao_ativa:  # auréola acesa (a da ficha) enquanto enxerga o escondido
+            quadro = self.quadro_atual()
+            topo = self.onde_desenhar(quadro, rect).top if quadro else rect.top
+            aureola = pygame.Rect(0, 0, 22, 7)
+            aureola.midbottom = (rect.centerx, topo - 1)
+            pygame.draw.ellipse(tela, COR_ASA_BORDA, aureola.inflate(4, 4), 2)
+            pygame.draw.ellipse(tela, COR_ASA, aureola, 2)

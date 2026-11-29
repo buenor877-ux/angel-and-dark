@@ -58,9 +58,21 @@ class Planta(Inimigo):
         return x, self.rect.top + self.cfg["altura_boca"]
 
     def cuspir(self) -> None:
-        self.disparos.append(Projetil.de_config(self.cfg["semente"], self.boca(), self.olhando))
+        semente = Projetil.de_config(self.cfg["semente"], self.boca(), self.olhando)
+        if self.folha is not None:
+            semente.imagem = self.folha.quadro("semente", 0)
+        self.disparos.append(semente)
 
     # ---------- desenho ----------
+
+    def animacao(self) -> tuple[str, int]:
+        if self.estado == EstadoPlanta.AVISO:  # a boca vai abrindo até a hora do tiro
+            return "cuspindo", min(2, int(self.progresso_aviso * 3))
+        return "parada", int(self.tempo_animacao * self.cfg["quadros_por_segundo"])
+
+    @property
+    def avisando(self) -> bool:
+        return self.estado == EstadoPlanta.AVISO
 
     @property
     def progresso_aviso(self) -> float:

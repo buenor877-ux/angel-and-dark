@@ -11,10 +11,15 @@ quique = 480                     # pulinho ao pisar num inimigo (segurar o pulo 
 tempo_derrotado = 0.5            # segundos do pisão até sumir (piscar branco + amassado)
 tempo_piscar_dano = 0.15         # primeiros segundos disso: o corpo todo fica branco
 cor_dano = [255, 255, 255]       # branco = levou dano (vermelho é só o aviso de ataque)
+# Tostado pelo raio do Dark (Parte 14): choque roxo, fica preto, solta fumaça e vira cinza.
+tempo_tostado = 1.0
+cor_tostado = [70, 52, 46]       # o corpo escurece até esta cor (multiplica a cor dele)
+cor_fumaca = [120, 116, 124]
 
 # Javali da Floresta (decisão de 28/11): patrulha devagar, vira na borda e na parede;
 # ao ver o jogador na frente, para, treme (aviso) e investe em linha reta.
 [javali]
+quadros_por_segundo = { andando = 8, aviso = 12, investindo = 14 }  # sprite (Parte 15)
 largura = 44
 altura = 30                      # baixo o bastante para passar sob as plataformas de 1 bloco
 cor = [120, 72, 40]              # marrom provisório
@@ -31,6 +36,7 @@ tempo_descanso = 0.8             # parado, cansado, depois de investir
 # Planta que cospe sementes (Parte 7): parada, atira num ritmo fixo e sempre avisa antes
 # (incha e fica vermelha). Só atira com o jogador por perto. Dá para pisar nela.
 [planta]
+quadros_por_segundo = 3          # o sprite balançando parado (Parte 15)
 largura = 30
 altura = 40
 cor = [70, 150, 60]              # verde provisório
@@ -57,6 +63,7 @@ alcance = 360                    # some depois de voar isto (10 blocos)
 # Vespa em zigue-zague (Parte 7): voa dentro do território, rebatendo nas bordas,
 # sempre no mesmo desenho. Encostar machuca; pisar derrota.
 [vespa]
+quadros_por_segundo = 12         # as asas batendo (Parte 15)
 largura = 28
 altura = 22
 cor = [235, 190, 40]             # amarelo provisório

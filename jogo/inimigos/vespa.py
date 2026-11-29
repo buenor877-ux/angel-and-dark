@@ -25,7 +25,7 @@ class Vespa(Inimigo):
         self.tempo = 0.0  # para bater as asas
 
     def atualizar(self, dt: float, solidos: list[pygame.Rect], alvo: pygame.Rect) -> None:
-        if self.derrotado:  # pisada: cai reto, sem asas, até sumir
+        if self.derrotado and not self.tostado:  # pisada: cai reto, sem asas, até sumir
             self.y += self.cfg["velocidade_queda_derrotada"] * dt
             self.rect.y = round(self.y)
         super().atualizar(dt, solidos, alvo)
@@ -52,6 +52,14 @@ class Vespa(Inimigo):
         self.x, self.y = float(self.rect.x), float(self.rect.y)
 
     # ---------- desenho ----------
+
+    def animacao(self) -> tuple[str, int]:
+        if self.derrotado:
+            return "voando", 0  # sem bater as asas
+        return "voando", int(self.tempo * self.cfg["quadros_por_segundo"])
+
+    def onde_desenhar(self, quadro: pygame.Surface, rect: pygame.Rect) -> pygame.Rect:
+        return quadro.get_rect(center=rect.center)  # voa: centrada no corpo
 
     def desenhar_detalhes(self, tela: pygame.Surface, rect: pygame.Rect) -> None:
         listra = tuple(self.cfg["cor_listra"])
