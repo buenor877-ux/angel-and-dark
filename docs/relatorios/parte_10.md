@@ -56,7 +56,7 @@ Data: 29/11/2026 | Branch: `parte-10-cipos`
 | **Ensinar o galho** | Tela 1, primeira árvore | Um galho sai do tronco, **em cima** do caminho. 3 orbes em cima dele convidam a pular através. Quem anda embaixo passa sem encostar. |
 | **Ensinar o cipó** | Tela 2, água das colunas 57–59 | Um cipó em cima de uma água **que ainda dá para pular sem ele**. Quem pula normalmente agarra o cipó no meio do caminho e descobre o balanço **sem risco**. |
 | **Testar o cipó** | Tela 4, logo depois do checkpoint | A água das colunas 96–98 virou um **buraco de 92 a 98** (252 px). O pulo (179 px no máximo) não passa: **só com o cipó**. 5 orbes desenham o caminho do balanço. |
-| **Surpreender** | Tela 5, no fim | O vão entre as plataformas altas ficou maior (125–129). No meio, um **galho podre**. Quem pula correndo pousa nele e segue. Quem hesita (o javali está logo à frente) cai com ele. |
+| **Surpreender** | Tela 5, no fim | O vão entre as plataformas altas ficou maior (125–129). Encostado na plataforma da direita, um **galho podre**. Quem pula correndo pousa nele e segue. Quem hesita (o javali está logo à frente) cai com ele. |
 
 ### Por que o cipó tem esses números
 - **O cipó fica perto da borda de onde se pula** (126 px). No meio do buraco, o pulo já estaria descendo antes de chegar nele.
