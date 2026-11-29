@@ -1,0 +1,83 @@
+# Ataques de Angel e Dark e a barra de energia (Parte 11).
+# Distâncias em pixels da tela, tempos em segundos, velocidades em px/s.
+#
+# Teclas: ataque 1 = J ou Z; ataque 2 = K ou X.
+# custo   = energia que o ataque gasta (a barra vai de 0 a 100)
+# recarga = tempo mínimo entre um uso e o próximo do MESMO ataque
+# dano    = quanto tira de quem tem vida (o sub-chefe, Parte 13). Os inimigos
+#           de hoje caem com 1 golpe de qualquer ataque, como no pisão.
+
+[energia]
+maximo = 100
+recarga = 14                     # quanto volta por segundo...
+espera = 0.6                     # ...depois de ficar este tempo sem atacar
+por_orbe = 4                     # cada orbe pega também dá energia
+tempo_aviso = 0.4                # a barra pisca vermelha ao tentar atacar sem energia
+
+[visual]
+tempo_poder = 0.35               # asas (Angel) e sombra (Dark) aparecem por este tempo
+
+# ---------------------------------------------------------------------------------
+# Angel: ágil e de longe (docs/05). Ataques rápidos e baratos.
+# ---------------------------------------------------------------------------------
+[angel.ataque1]
+nome = "Luz"
+tipo = "disparo_luz"
+custo = 10
+recarga = 0.28
+dano = 1
+velocidade = 760
+alcance = 520                    # some depois de percorrer isto
+largura = 22
+altura = 10
+cor = [255, 246, 196]
+cor_borda = [140, 210, 255]      # o azul-claro da paleta dela
+
+[angel.ataque2]
+nome = "Força"
+tipo = "soco"
+custo = 25
+recarga = 0.55
+dano = 2
+alcance = 46                     # até onde o soco chega à frente do corpo
+altura = 40
+duracao = 0.12                   # tempo em que o soco acerta
+destroi_projeteis = true         # a super força rebate as sementes
+cor = [255, 214, 92]
+tremor = 3                       # px que a tela treme no impacto
+
+# ---------------------------------------------------------------------------------
+# Dark: pesado e de perto (docs/05). Ataques que demoram um pouco para sair,
+# mas acertam vários de uma vez e fazem a tela tremer.
+# ---------------------------------------------------------------------------------
+[dark.ataque1]
+nome = "Raio"
+tipo = "raio_negro"
+custo = 15
+recarga = 0.45
+dano = 2
+preparo = 0.12                   # risco fino de aviso antes do raio sair
+duracao = 0.16
+alcance = 300                    # para antes, se bater numa parede
+grossura = 12
+cor = [24, 12, 36]
+cor_borda = [170, 90, 255]       # o violeta da paleta dele
+tremor = 4
+
+[dark.ataque2]
+nome = "Escuridão"
+tipo = "esfera_negra"
+custo = 35
+recarga = 1.2
+dano = 3
+velocidade = 300
+voo = 0.40                       # voa este tempo (ou até bater) e vira buraco negro
+raio_esfera = 9
+raio_puxao = 140                 # inimigos e sementes neste raio são puxados
+forca_puxao = 420                # px/s de puxão
+raio_centro = 26                 # quem chega aqui é sugado
+tempo_sugar = 0.5                # ou quem fica este tempo dentro do raio
+duracao = 1.2                    # tempo aberto
+cor = [16, 8, 24]
+cor_borda = [170, 90, 255]
+tremor = 2

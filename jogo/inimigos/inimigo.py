@@ -139,6 +139,11 @@ class Inimigo:
         self.tempo_derrotado = self.cfg["tempo_derrotado"]
         self.vel_x = 0.0
 
+    def levar_golpe(self, dano: int) -> None:
+        """Acertado por um ataque de Angel ou Dark. Os inimigos comuns caem com 1 golpe,
+        como no pisão. Quem tem vida (o sub-chefe) desconta o `dano`."""
+        self.derrotar()
+
     def machuca(self, rect: pygame.Rect) -> bool:
         return self.vivo and rect.colliderect(self.rect)
 
