@@ -1,0 +1,42 @@
+# Sub-chefes (Parte 13). Distâncias em pixels da tela, tempos em segundos.
+# Onde o chefe e a arena ficam é desenhado no Tiled (objetos "arvore_ancia" e "arena").
+#
+# Regra dos chefes (docs/04): todo ataque avisa antes; com metade da vida, o chefe
+# entra na 2ª etapa e muda o padrão (mais rápido e com mais ataques de uma vez).
+
+[arvore_ancia]
+nome = "Árvore Anciã"
+vida = 20                        # a luz da Angel tira 1; o raio do Dark, 2; a esfera, 3
+tempo_invulneravel = 0.25        # depois de levar um golpe, pisca e não leva outro
+pausa = [1.3, 0.8]               # descanso entre um ataque e o próximo (etapa 1, etapa 2)
+tempo_purificacao = 2.5          # a cena da árvore voltando a ser verde
+cor_corrompida = [72, 36, 84]    # tronco roxo-escuro: a corrupção do vilão
+cor_copa_corrompida = [58, 30, 72]
+cor_purificada = [120, 78, 44]   # tronco marrom de volta
+cor_copa_purificada = [70, 160, 90]
+cor_olho = [255, 70, 60]
+
+# Raízes: saem do chão onde o jogador está. O chão treme antes (o aviso).
+[arvore_ancia.raiz]
+aviso = [0.9, 0.6]               # tempo de chão tremendo antes de a raiz sair (etapa 1, etapa 2)
+largura = 54
+altura = 110
+subida = 0.12                    # tempo para a raiz subir toda
+duracao = 0.6                    # tempo lá em cima (machuca)
+quantidade = [1, 2]              # na etapa 2, sai uma segunda raiz ao lado
+distancia_segunda = 150          # a segunda raiz sai a esta distância da primeira
+cor = [96, 52, 40]
+cor_ponta = [150, 90, 70]
+tremor = 2                       # a tela treme de leve durante o aviso
+
+# Frutos: a árvore balança a copa (o aviso) e joga frutos em arco no jogador.
+[arvore_ancia.fruto]
+aviso = [0.6, 0.45]
+quantidade = [1, 3]              # na etapa 2, 3 frutos em leque
+velocidade_y = -560              # sai para cima...
+gravidade = 1400                 # ...e cai em arco
+leque = 0.3                      # na etapa 2, os frutos dos lados vão 30% mais perto e mais longe
+largura = 20
+altura = 20
+alcance = 2000
+cor = [200, 60, 90]

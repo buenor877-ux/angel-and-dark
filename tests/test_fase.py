@@ -35,7 +35,7 @@ def test_configs_carregam():
 
 
 def test_floresta_tem_tamanho_e_desenho(floresta):
-    assert floresta.tamanho == (160 * 18 * ESCALA, 30 * 18 * ESCALA)  # 6 telas
+    assert floresta.tamanho == (187 * 18 * ESCALA, 30 * 18 * ESCALA)  # 7 telas (a última é a arena)
     assert floresta.desenho.get_size() == floresta.tamanho
     assert floresta.nome == "Floresta 1"
 
@@ -328,11 +328,14 @@ def test_o_teste_de_alcance_reprova_lugar_impossivel():
 # ---------- perigos e checkpoints da Floresta ----------
 
 
-def test_floresta_tem_espinhos_e_um_checkpoint_no_meio(floresta):
+def test_floresta_tem_espinhos_e_checkpoints_no_meio_e_antes_do_chefe(floresta):
     assert len(floresta.perigos) >= 4
-    assert len(floresta.checkpoints) == 1
+    assert len(floresta.checkpoints) == 2
     meio = floresta.largura / 2
     assert abs(floresta.checkpoints[0].rect.centerx - meio) < floresta.largura * 0.1
+    # O 2º fica logo antes da arena: perdeu para o chefe, recomeça perto dele.
+    arena = floresta.chefe.arena
+    assert 0 < arena.left - floresta.checkpoints[1].rect.right < 5 * 36
     assert floresta.desenho_frente is not None  # a água
 
 
@@ -354,7 +357,7 @@ def test_checkpoints_ficam_em_chao_alcancavel(floresta):
 
 def test_ponto_de_volta_e_o_ultimo_checkpoint_ativo(floresta):
     assert floresta.ponto_de_volta() == floresta.inicio
-    (checkpoint,) = floresta.checkpoints
+    checkpoint = floresta.checkpoints[0]
     floresta.ativar_checkpoints(pygame.Rect(checkpoint.rect.centerx - 100, 0, 32, 48))
     assert floresta.ponto_de_volta() == floresta.inicio  # ainda não passou
     floresta.ativar_checkpoints(pygame.Rect(checkpoint.rect.centerx + 10, 0, 32, 48))
@@ -535,17 +538,28 @@ def test_vao_do_fim_pede_o_galho_podre_ou_um_poder(floresta):
 # ---------- poderes de cenário na Floresta (Parte 12) ----------
 
 
-def test_sem_poderes_o_tronco_gigante_fecha_o_caminho(floresta):
-    """Ensinar: logo no começo, um tronco que vai até o céu. Sem poder, não se passa."""
+def moita(fase: Fase) -> pygame.Rect:
+    """A moita alta do começo (Parte 13: substituiu o tronco gigante da Parte 12)."""
+    return next(r for r in fase.plataformas if r.left == 15 * 36 and r.bottom == 26 * 36)
+
+
+def test_sem_poderes_a_moita_fecha_o_caminho(floresta):
+    """Ensinar: logo no começo, uma moita alta e cerrada. Sem poder, não se passa."""
     sup, _ = trechos(floresta)
     sem = [sup[i] for i in alcancaveis(floresta, "nenhum")]
-    tronco = next(r for r in floresta.plataformas if r.top == 0 and r.height > 20 * 36)
-    assert all(s.right <= tronco.left for s in sem)
+    assert all(s.right <= moita(floresta).left for s in sem)
 
 
-def test_o_tronco_tem_uma_fresta_para_a_sombra_e_cabe_no_teletransporte(floresta):
+def test_a_moita_e_alta_demais_para_pular_e_do_tamanho_das_copas(floresta):
+    altura_max, _ = alcance_do_pulo()
+    chao = next(s for s in trechos(floresta)[0] if s.right == moita(floresta).left)
+    assert moita(floresta).top < chao.top - altura_max - 36  # nem no pulo mais alto
+    assert moita(floresta).height <= 4 * 36 and moita(floresta).width == 2 * 36
+
+
+def test_a_moita_tem_uma_toca_para_a_sombra_e_cabe_no_teletransporte(floresta):
     sup, frestas = trechos(floresta)
-    tronco = next(r for r in floresta.plataformas if r.top == 0 and r.height > 20 * 36)
+    tronco = moita(floresta)
     pares = [(sup[a], sup[b]) for a, b in frestas]
     assert any(a.right == tronco.left and b.left == tronco.right for a, b in pares)
     chao = next(s for s in sup if s.right == tronco.left)

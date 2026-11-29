@@ -31,6 +31,11 @@ def _lugar_inimigo(dados: list) -> LugarInimigo:
     return LugarInimigo(dados[0], pygame.Rect(*dados[1:5]), propriedades)
 
 
+def _lugar_chefe(dados: list) -> "LugarChefe":
+    """["arvore_ancia", [x, y, largura, altura], [arena x, y, largura, altura]]."""
+    return LugarChefe(dados[0], pygame.Rect(*dados[1]), pygame.Rect(*dados[2]))
+
+
 @dataclass
 class LugarSecreto:
     """Onde fica um item secreto (área no mundo) e a imagem dele, se tiver."""
@@ -53,6 +58,15 @@ class LugarCipo:
 
     ancora: tuple[int, int]
     comprimento: float
+
+
+@dataclass
+class LugarChefe:
+    """Onde o sub-chefe fica (o corpo dele) e a arena da luta."""
+
+    tipo: str
+    area: pygame.Rect
+    arena: pygame.Rect
 
 
 class Checkpoint:
@@ -90,6 +104,7 @@ class Fase:
         cipos: list[LugarCipo] | None = None,
         ocultos: list[pygame.Rect] | None = None,
         desenho_oculto: pygame.Surface | None = None,
+        chefe: LugarChefe | None = None,
         desenho: pygame.Surface | None = None,
         desenho_frente: pygame.Surface | None = None,
         nome: str = "",
@@ -105,6 +120,7 @@ class Fase:
         # de novo só para o desenho, que aparece com a inteligência da Angel.
         self.ocultos = ocultos or []
         self.desenho_oculto = desenho_oculto
+        self.chefe = chefe  # sub-chefe da fase (Parte 13), ou None
         # Superfícies = topos onde dá para pisar. Usadas para conferir o alcance.
         if superficies is None:
             superficies = plataformas + self.galhos + [g.area for g in self.galhos_podres]
@@ -144,6 +160,7 @@ class Fase:
             galhos_podres=[LugarGalhoPodre(pygame.Rect(*g)) for g in dados.get("podres", [])],
             cipos=[LugarCipo(tuple(c[:2]), c[2]) for c in dados.get("cipos", [])],
             ocultos=[pygame.Rect(*o) for o in dados.get("ocultos", [])],
+            chefe=_lugar_chefe(dados["chefe"]) if "chefe" in dados else None,
         )
 
     @property
