@@ -8,6 +8,11 @@ Combinado com o mapa:
 - camada de blocos com `perigo = true` → encostou, leva dano. A propriedade
   `altura_dano` (0 a 1) diz quanto do bloco, de baixo para cima, machuca;
 - camada de blocos com `frente = true` → desenhada na frente do personagem (água);
+- camada de blocos com `galho = true` → plataforma de mão única: o personagem pisa
+  em cima, mas atravessa por baixo (pula "através" do galho);
+- camada de blocos com `podre = true` → cada trecho seguido de blocos vira um
+  galho podre (mão única, treme e cai depois de pisado). Os blocos pintados são o
+  desenho dele, então esta camada não entra no desenho fixo do cenário;
 - outras camadas de blocos → só desenho atrás do personagem (decoração);
 - camada de objetos "objetos": ponto "inicio" (pés), retângulo "chegada" e
   objetos-bloco "checkpoint" (podem ser vários) e retângulos de inimigo, com o
@@ -19,7 +24,9 @@ Combinado com o mapa:
   uma linha (polilinha) "orbes" com a propriedade `quantidade` espalha essa
   quantidade de orbes por igual ao longo da linha, da primeira à última ponta.
   Assim uma fileira ou um arco de orbes é UM objeto no Tiled, fácil de mover;
-- objeto-bloco "secreto": um item secreto (a imagem do bloco é a do jogo).
+- objeto-bloco "secreto": um item secreto (a imagem do bloco é a do jogo);
+- linha "cipo" de 2 pontas: a primeira é onde o cipó está preso (âncora), a
+  segunda é a ponta dele quando está parado. O tamanho do cipó é essa distância.
 """
 
 from pathlib import Path
@@ -27,7 +34,14 @@ from pathlib import Path
 import pygame
 import pytmx
 
-from jogo.fases.fase import Checkpoint, Fase, LugarInimigo, LugarSecreto
+from jogo.fases.fase import (
+    Checkpoint,
+    Fase,
+    LugarCipo,
+    LugarGalhoPodre,
+    LugarInimigo,
+    LugarSecreto,
+)
 
 TIPOS_INIMIGO = {"javali", "planta", "vespa"}  # nomes de objeto que viram inimigo
 
@@ -59,6 +73,8 @@ def carregar(nome: str, escala: int) -> Fase:
     tamanho_mundo = (mapa.width * tam, mapa.height * tam)
 
     solidos = [[False] * mapa.width for _ in range(mapa.height)]
+    galhos = [[False] * mapa.width for _ in range(mapa.height)]
+    podres: dict[tuple[int, int], pygame.Surface] = {}  # (coluna, linha) → bloco
     perigos = []
     desenho = _camada_vazia(tamanho_mundo)
     desenho_frente = None
@@ -70,6 +86,13 @@ def carregar(nome: str, escala: int) -> Fase:
         e_solida = bool(props.get("solido", False))
         e_perigo = bool(props.get("perigo", False))
         altura_dano = float(props.get("altura_dano", 1.0))
+        if props.get("podre", False):
+            for x, y, gid in camada.iter_data():
+                imagem = gid and mapa.get_tile_image_by_gid(gid)
+                if imagem:
+                    podres[(x, y)] = pygame.transform.scale(imagem, (tam, tam))
+            continue
+        e_galho = bool(props.get("galho", False))
         if props.get("frente", False):
             desenho_frente = desenho_frente or _camada_vazia(tamanho_mundo)
             destino = desenho_frente
@@ -84,6 +107,8 @@ def carregar(nome: str, escala: int) -> Fase:
                 destino.blit(pygame.transform.scale(imagem, (tam, tam)), (x * tam, y * tam))
             if e_solida:
                 solidos[y][x] = True
+            if e_galho:
+                galhos[y][x] = True
             if e_perigo:
                 perigos.append(_area_de_dano(x, y, tam, altura_dano))
 
@@ -92,6 +117,7 @@ def carregar(nome: str, escala: int) -> Fase:
     inimigos = []
     orbes = []
     secretos = []
+    cipos = []
     for o in mapa.get_layer_by_name("objetos"):
         if o.name == "inicio":
             inicio = (round(o.x * escala), round(o.y * escala))
@@ -110,21 +136,32 @@ def carregar(nome: str, escala: int) -> Fase:
         elif o.name == "secreto":
             img = o.image and pygame.transform.scale(o.image, (tam, tam))
             secretos.append(LugarSecreto(_escalar(o, escala), img))
+        elif o.name == "cipo":
+            (ax, ay), (px, py) = [(p.x * escala, p.y * escala) for p in o.points[:2]]
+            comprimento = ((px - ax) ** 2 + (py - ay) ** 2) ** 0.5
+            cipos.append(LugarCipo((round(ax), round(ay)), comprimento))
     if inicio is None or chegada is None:
         raise ValueError(f"{nome}.tmx precisa dos objetos 'inicio' e 'chegada'")
 
+    rects_galhos = juntar_blocos(galhos, tam)
+    galhos_podres = juntar_podres(podres, tam)
+    superficies = achar_superficies(solidos, tam) + rects_galhos
+    superficies += [g.area for g in galhos_podres]
     return Fase(
         largura=tamanho_mundo[0],
         altura=tamanho_mundo[1],
         inicio=inicio,
         chegada=chegada,
         plataformas=juntar_blocos(solidos, tam),
-        superficies=achar_superficies(solidos, tam),
+        superficies=superficies,
         perigos=perigos,
         checkpoints=checkpoints,
         inimigos=inimigos,
         orbes=orbes,
         secretos=secretos,
+        galhos=rects_galhos,
+        galhos_podres=galhos_podres,
+        cipos=cipos,
         desenho=desenho,
         desenho_frente=desenho_frente,
         nome=mapa.properties.get("nome", nome),
@@ -161,6 +198,23 @@ def espalhar(pontos: list[tuple[float, float]], quantidade: int) -> list[tuple[i
                 break
             falta -= comp
     return resultado
+
+
+def juntar_podres(blocos: dict[tuple[int, int], pygame.Surface], tam: int) -> list:
+    """Cada sequência de blocos na mesma linha vira UM galho podre, com o desenho deles."""
+    galhos = []
+    for x, y in sorted(blocos, key=lambda c: (c[1], c[0])):
+        if (x - 1, y) in blocos:
+            continue  # não é o começo de um trecho
+        fim = x
+        while (fim + 1, y) in blocos:
+            fim += 1
+        imagem = _camada_vazia(((fim - x + 1) * tam, tam))
+        for i in range(x, fim + 1):
+            imagem.blit(blocos[(i, y)], ((i - x) * tam, 0))
+        area = pygame.Rect(x * tam, y * tam, (fim - x + 1) * tam, tam)
+        galhos.append(LugarGalhoPodre(area, imagem))
+    return galhos
 
 
 def _area_de_dano(x: int, y: int, tam: int, altura_dano: float) -> pygame.Rect:

@@ -1,15 +1,23 @@
 """Testes das fases: o mapa do Tiled, a junção de blocos e o alcance (dá para chegar em tudo?)."""
 
+import copy
+from functools import cache
+
 import pygame
 import pytest
 
+from jogo.cenario.cipo import Cipo
 from jogo.fases import carregador_fases
-from jogo.fases.fase import Fase
+from jogo.fases.fase import Fase, LugarCipo
 from jogo.nucleo import config
+from jogo.nucleo.controles import Comandos
+from jogo.personagens.angel import Angel
+from jogo.personagens.dark import Dark
 from jogo.personagens.personagem import carregar_config
 
 MARGEM = 0.85  # regra de design: usar no máximo 85% do pulo
 ESCALA = 2
+DT = 1 / 60
 
 
 @pytest.fixture(scope="module")
@@ -112,10 +120,66 @@ def da_para_ir(de: pygame.Rect, para: pygame.Rect, altura_max: float, dist_max: 
     return subida <= altura_max  # descer (subida negativa) sempre dá
 
 
-def alcancaveis(fase: Fase) -> set[int]:
-    """Percorre a fase como um jogador: parte de onde ele começa e marca tudo o que alcança."""
+def zona_do_cipo(lugar: LugarCipo) -> pygame.Rect:
+    """Onde dá para agarrar o cipó parado (do comprimento mínimo até a ponta)."""
+    minimo = config.carregar("cenario")["cipo"]["comprimento_min"]
+    ax, ay = lugar.ancora
+    return pygame.Rect(ax - 2, ay + minimo, 4, round(lugar.comprimento) - minimo)
+
+
+def pousos_de_um(classe, lugar: LugarCipo, superficies: list[pygame.Rect]) -> set[int]:
+    """Em quais superfícies `classe` pousa saindo deste cipó?
+
+    Simula com a física de verdade: agarra a ponta do cipó parado (o pior caso, sem
+    embalo da corrida), embala segurando uma direção e, a cada poucos quadros,
+    experimenta soltar ali. O voo vale com a margem de 85% na distância.
+    """
+    cfg = config.carregar("cenario")["cipo"]
+    pousos = set()
+    for direcao in (-1, 1):
+        cmd = Comandos(direita=direcao > 0, esquerda=direcao < 0, pulo_segurado=True)
+        cipo = Cipo(lugar.ancora, lugar.comprimento, cfg)
+        p = classe.criar((0, 0))
+        cipo.pegar(lugar.comprimento, 0, 0)
+        p.cipo = cipo
+        for quadro in range(180):  # 3 s embalando
+            p.atualizar(DT, cmd, [])
+            if quadro % 4:
+                continue
+            voo = copy.deepcopy(p)
+            voo.atualizar(DT, Comandos(pulo_apertado=True, pulo_segurado=True), [])  # solta
+            x0 = voo.rect.centerx
+            for _ in range(150):
+                pes_antes = voo.rect.bottom
+                voo.atualizar(DT, cmd, [])
+                if voo.vel_y <= 0:
+                    continue  # subindo: ainda não pousa
+                corpo = voo.rect.copy()
+                corpo.centerx = round(x0 + (voo.rect.centerx - x0) * MARGEM)
+                for i, s in enumerate(superficies):
+                    if pes_antes <= s.top <= corpo.bottom and corpo.right > s.left:
+                        if corpo.left < s.right:
+                            pousos.add(i)
+    return pousos
+
+
+@cache
+def pousos_do_cipo(ancora, comprimento, superficies: tuple) -> set[int]:
+    """Pousos que valem para os dois personagens."""
+    lugar = LugarCipo(ancora, comprimento)
+    rects = [pygame.Rect(s) for s in superficies]
+    return pousos_de_um(Angel, lugar, rects) & pousos_de_um(Dark, lugar, rects)
+
+
+def alcancaveis(fase: Fase, com_cipos: bool = True) -> set[int]:
+    """Percorre a fase como um jogador: parte de onde ele começa e marca tudo o que alcança.
+
+    Cada cipó é mais um "lugar": chega-se nele pulando de um chão (o corpo encosta
+    no cipó) e, dele, nos chãos onde a simulação do balanço pousa.
+    """
     altura_max, dist_max = alcance_do_pulo()
     sup = fase.superficies
+    cipos = list(fase.cipos) if com_cipos else []
     x, y = fase.inicio
     pe = pygame.Rect(x, y, 1, 40)
     primeira = pe.collidelist(sup)
@@ -123,10 +187,15 @@ def alcancaveis(fase: Fase) -> set[int]:
     fila = [primeira]
     while fila:
         atual = sup[fila.pop()]
-        for i, s in enumerate(sup):
-            if i not in visitadas and da_para_ir(atual, s, altura_max, dist_max):
-                visitadas.add(i)
-                fila.append(i)
+        novas = {i for i, s in enumerate(sup) if da_para_ir(atual, s, altura_max, dist_max)}
+        for lugar in list(cipos):
+            if corpo_toca(atual, zona_do_cipo(lugar)):
+                cipos.remove(lugar)  # cada cipó só precisa ser simulado uma vez
+                chaves = tuple(tuple(r) for r in sup)
+                novas |= pousos_do_cipo(lugar.ancora, lugar.comprimento, chaves)
+        for i in novas - visitadas:
+            visitadas.add(i)
+            fila.append(i)
     return visitadas
 
 
@@ -281,3 +350,70 @@ def test_o_teste_de_alcance_dos_itens_reprova_item_alto_demais():
     assert corpo_toca(chao, pygame.Rect(100, 820, 24, 24))  # um pulo pega
     assert not corpo_toca(chao, pygame.Rect(100, 700, 24, 24))  # alto demais
     assert not corpo_toca(chao, pygame.Rect(2400, 880, 24, 24))  # longe demais
+
+
+# ---------- galhos e cipós da Floresta (Parte 10) ----------
+
+
+def test_floresta_tem_galho_galho_podre_e_2_cipos(floresta):
+    assert len(floresta.galhos) == 1
+    assert len(floresta.galhos_podres) == 1 and floresta.galhos_podres[0].imagem is not None
+    assert len(floresta.cipos) == 2
+
+
+def test_galho_de_ensinar_fica_ao_alcance_do_pulo_e_por_cima_do_caminho(floresta):
+    """Ensinar: o galho fica em cima de um chão, a um pulo dele, e quem anda embaixo passa."""
+    altura_max, _ = alcance_do_pulo()
+    (galho,) = floresta.galhos
+    altura = carregar_config("angel")["altura"]
+    embaixo = [
+        s for s in floresta.superficies if vao_horizontal(s, galho) == 0 and s.top > galho.top
+    ]
+    assert embaixo
+    chao = min(embaixo, key=lambda s: s.top)
+    assert chao.top - galho.top <= altura_max
+    # O desenho do galho ocupa só a metade de cima do bloco: andando embaixo,
+    # a cabeça passa abaixo dele (e, por ser de mão única, nunca trava).
+    assert chao.top - altura >= galho.top + galho.height // 2
+
+
+def test_sem_os_cipos_nao_se_chega_na_segunda_metade(floresta):
+    """Testar: o buraco largo só se atravessa com o cipó."""
+    sem = alcancaveis(floresta, com_cipos=False)
+    assert len(sem) < len(floresta.superficies)
+    faltando = [s for i, s in enumerate(floresta.superficies) if i not in sem]
+    assert min(s.left for s in faltando) > floresta.checkpoints[0].rect.right
+
+
+def test_cada_cipo_se_alcanca_pulando_e_leva_a_um_chao(floresta):
+    sup = floresta.superficies
+    visitadas = [sup[i] for i in alcancaveis(floresta)]
+    chaves = tuple(tuple(r) for r in sup)
+    for lugar in floresta.cipos:
+        zona = zona_do_cipo(lugar)
+        assert any(corpo_toca(s, zona) for s in visitadas), (
+            f"cipó em {lugar.ancora} fora de alcance"
+        )
+        pousos = [sup[i] for i in pousos_do_cipo(lugar.ancora, lugar.comprimento, chaves)]
+        assert any(s.left > lugar.ancora[0] for s in pousos), "o cipó não leva para a frente"
+
+
+def test_ponta_do_cipo_fica_acima_da_agua_e_do_chao(floresta):
+    """Pendurado parado, o personagem não encosta no chão nem na água."""
+    altura = carregar_config("angel")["altura"]
+    mao = config.carregar("cenario")["cipo"]["mao"]
+    for lugar in floresta.cipos:
+        ax, ay = lugar.ancora
+        corpo = pygame.Rect(ax - 16, ay + lugar.comprimento - mao, 32, altura)
+        assert corpo.collidelist(floresta.plataformas) == -1
+        assert corpo.bottom < floresta.altura - 2 * 36  # a água fica nas 2 últimas linhas
+
+
+def test_sem_o_galho_podre_nao_se_passa_o_vao_do_fim(floresta):
+    """Surpreender: o vão do fim é largo demais para um pulo com a margem.
+
+    O galho podre no meio é o apoio (e cai se o jogador parar em cima)."""
+    fase = copy.copy(floresta)
+    podre = floresta.galhos_podres[0].area
+    fase.superficies = [s for s in floresta.superficies if s != podre]
+    assert len(alcancaveis(fase)) < len(fase.superficies)

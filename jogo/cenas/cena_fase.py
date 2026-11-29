@@ -1,10 +1,13 @@
-"""Cena de uma fase: personagem, inimigos, projéteis, orbes, secretos, câmera, fundo e chegada.
+"""Cena de uma fase: personagem, inimigos, projéteis, cipós, galhos, orbes, secretos e câmera.
 
 Regra das orbes e dos secretos ao morrer (Parte 9):
 - perder uma vida e voltar ao checkpoint NÃO devolve nada: o que foi pego continua
   pego, e o contador continua igual. A punição já é a vida perdida;
 - Game Over recomeça a fase do zero (cena nova): todas as orbes e secretos voltam,
   e o placar da fase volta a 0, como as vidas voltam a 3.
+
+Cipós e galhos podres (Parte 10) voltam ao lugar quando o personagem perde uma vida,
+como os inimigos: são cenário, o trecho recomeça igual.
 """
 
 from enum import Enum
@@ -12,6 +15,8 @@ from enum import Enum
 import pygame
 
 from jogo import inimigos
+from jogo.cenario.cipo import Cipo
+from jogo.cenario.galho_podre import GalhoPodre
 from jogo.cenas.cena import Cena
 from jogo.coletaveis.efeitos import Aviso, Estalo
 from jogo.coletaveis.itens import Orbe, Secreto, desenhar_orbe
@@ -24,7 +29,7 @@ from jogo.nucleo import config
 from jogo.nucleo.controles import ler_comandos
 
 TEMPO_MENSAGEM = 2.0  # segundos mostrando "Fase concluída!" ou "Game Over"
-AJUDA = "Setas/A D: andar   Espaço/W: pular   Esc: trocar personagem"
+AJUDA = "Setas/A D: andar   Espaço/W: pular (e soltar o cipó)   Esc: trocar personagem"
 
 
 class EstadoFase(Enum):
@@ -55,6 +60,7 @@ class CenaFase(Cena):
         self.fundo = Fundo(cfg_fase["fundo"], tela, cam_y_max) if "fundo" in cfg_fase else None
         self.titulo = cfg_fase.get("nome", self.fase.nome or nome_fase)
         self._criar_coletaveis()
+        self._criar_cenario()
         self.hud = Hud(jogo.cfg["hud"], self.cores, self.imagem_orbe)
 
         self.estado = EstadoFase.JOGANDO
@@ -76,6 +82,13 @@ class CenaFase(Cena):
         self.efeitos = []  # estalos e avisos que estão na tela agora
         self.fonte_aviso = pygame.font.Font(None, 30)
 
+    def _criar_cenario(self) -> None:
+        cfg = config.carregar("cenario")
+        self.cipos = [Cipo(c.ancora, c.comprimento, cfg["cipo"]) for c in self.fase.cipos]
+        self.galhos_podres = [
+            GalhoPodre(g.area.copy(), cfg["galho_podre"], g.imagem) for g in self.fase.galhos_podres
+        ]
+
     # ---------- regras ----------
 
     def _colocar_personagem(self, pes: tuple[int, int]) -> None:
@@ -90,6 +103,8 @@ class CenaFase(Cena):
             self._colocar_personagem(self.fase.ponto_de_volta())
             for inimigo in self.inimigos:  # voltam todos, até os derrotados
                 inimigo.reiniciar()
+            for peca in (*self.cipos, *self.galhos_podres):
+                peca.reiniciar()
             self.projeteis.clear()  # recomeça o trecho sem semente no ar
             # Orbes e secretos já pegos continuam pegos (veja o topo do arquivo).
         else:
@@ -120,7 +135,9 @@ class CenaFase(Cena):
 
         p = self.personagem
         pes_antes = p.rect.bottom  # para saber se ele veio de cima ao encostar num inimigo
-        p.atualizar(dt, ler_comandos(eventos), self.fase.solidos)
+        self._cenario(dt)
+        galhos = self.fase.galhos + [g.rect for g in self.galhos_podres if g.firme]
+        p.atualizar(dt, ler_comandos(eventos), self.fase.solidos, galhos, self.cipos)
         self.fase.ativar_checkpoints(p.rect)
         self._inimigos(dt, pes_antes)
         self._projeteis(dt)
@@ -136,6 +153,21 @@ class CenaFase(Cena):
             self.estado = EstadoFase.CONCLUIDA
         else:
             self.camera.atualizar(dt, p.rect, p.olhando, p.no_chao)
+
+    def _cenario(self, dt: float) -> None:
+        """Cipós soltos balançam com a brisa; galho podre pisado começa a tremer."""
+        p = self.personagem
+        for cipo in self.cipos:
+            if not cipo.segurado:  # o cipó segurado é movido pelo personagem
+                cipo.atualizar(dt)
+        for galho in self.galhos_podres:
+            pisado = (
+                p.no_chao
+                and p.rect.bottom == galho.rect.top
+                and p.rect.right > galho.rect.left
+                and p.rect.left < galho.rect.right
+            )
+            galho.atualizar(dt, pisado)
 
     def _inimigos(self, dt: float, pes_antes: float) -> None:
         """Move os inimigos e resolve o contato: pisão derrota, encostar de lado machuca."""
@@ -196,6 +228,10 @@ class CenaFase(Cena):
         else:
             tela.fill(self.cores["fundo"])
         self.fase.desenhar(tela, self.cores, self.camera)
+        for galho in self.galhos_podres:
+            galho.desenhar(tela, self.camera)
+        for cipo in self.cipos:
+            cipo.desenhar(tela, self.camera)
         self._desenhar_coletaveis(tela)
         for inimigo in self.inimigos:
             inimigo.desenhar(tela, self.camera)

@@ -1,8 +1,10 @@
-"""O que Angel e Dark têm em comum: andar, pular, cair e bater nas plataformas.
+"""O que Angel e Dark têm em comum: andar, pular, cair, bater nas plataformas,
+pisar nos galhos e se pendurar nos cipós.
 
 Angel e Dark herdam desta classe. Os poderes de cada um ficam nas classes filhas.
 """
 
+import math
 from enum import Enum
 
 import pygame
@@ -25,6 +27,7 @@ class Estado(Enum):
     ANDANDO = "andando"
     PULANDO = "pulando"
     CAINDO = "caindo"
+    PENDURADO = "pendurado"  # no cipó
 
 
 def _aproximar(valor: float, alvo: float, passo: float) -> float:
@@ -62,23 +65,45 @@ class Personagem:
         self.tempo_desde_chao = 999.0  # para o tempo de coiote
         self.tempo_desde_pulo = 999.0  # para o buffer de pulo
         self.estado = Estado.CAINDO
+        self.cipo = None  # o cipó em que está pendurado, ou None
+        self.tempo_desde_soltar = 999.0  # acabou de soltar um cipó: não agarra de novo já
+        self.embalo = False  # saiu de um cipó: mantém a velocidade até pousar
         self._sincronizar_rect()
 
     # ---------- atualização (chamada todo quadro) ----------
 
-    def atualizar(self, dt: float, comandos: Comandos, plataformas: list[pygame.Rect]) -> None:
+    def atualizar(
+        self,
+        dt: float,
+        comandos: Comandos,
+        plataformas: list[pygame.Rect],
+        galhos: list[pygame.Rect] = (),
+        cipos: list = (),
+    ) -> None:
+        """`galhos`: plataformas de mão única (só seguram quem vem de cima).
+        `cipos`: cipós em que dá para agarrar."""
         self.vida.atualizar(dt)
+        self.tempo_desde_soltar += dt
+        if self.cipo is not None:
+            self._balancar(dt, comandos, plataformas)
+            self._atualizar_estado()
+            return
         if not self.vida.sem_controle:  # durante o empurrão, o controle não responde
             self._andar(dt, comandos)
             self._pular(dt, comandos)
         self._aplicar_gravidade(dt)
-        self._mover_e_colidir(dt, plataformas)
+        self._mover_e_colidir(dt, plataformas, galhos)
+        if self.no_chao:
+            self.embalo = False
+        else:
+            self._tentar_agarrar(cipos)
         self._atualizar_estado()
 
     def levar_dano(self, origem_x: float) -> bool:
         """Perde 1 coração e é empurrado para longe de `origem_x`. False = estava invulnerável."""
         if not self.vida.levar_dano():
             return False
+        self._largar_cipo()  # levou dano pendurado: cai do cipó
         lado = 1 if self.rect.centerx >= origem_x else -1
         self.vel_x = lado * self.vida.cfg["empurrao_x"]
         self.vel_y = -self.vida.cfg["empurrao_y"]
@@ -95,6 +120,11 @@ class Personagem:
         direcao = int(comandos.direita) - int(comandos.esquerda)
         if direcao:
             self.olhando = direcao
+        if self.embalo and abs(self.vel_x) > self.cfg["velocidade"]:
+            # Saiu do cipó mais rápido do que corre: mantém o embalo no ar,
+            # a não ser que o jogador puxe para o lado contrário.
+            if direcao != -math.copysign(1, self.vel_x):
+                return
         alvo = direcao * self.cfg["velocidade"]
         taxa = self.cfg["aceleracao"] if direcao else self.cfg["desaceleracao"]
         self.vel_x = _aproximar(self.vel_x, alvo, taxa * dt)
@@ -119,7 +149,9 @@ class Personagem:
     def _aplicar_gravidade(self, dt: float) -> None:
         self.vel_y = min(self.vel_y + self.cfg["gravidade"] * dt, self.cfg["velocidade_queda_max"])
 
-    def _mover_e_colidir(self, dt: float, plataformas: list[pygame.Rect]) -> None:
+    def _mover_e_colidir(
+        self, dt: float, plataformas: list[pygame.Rect], galhos: list[pygame.Rect] = ()
+    ) -> None:
         # Move um eixo de cada vez: assim sabemos de que lado bateu.
         self.x += self.vel_x * dt
         self._sincronizar_rect()
@@ -132,6 +164,7 @@ class Personagem:
                 self.x = float(self.rect.x)
                 self.vel_x = 0.0
 
+        pes_antes = self.rect.bottom
         self.y += self.vel_y * dt
         self._sincronizar_rect()
         self.no_chao = False
@@ -145,16 +178,89 @@ class Personagem:
                 self.y = float(self.rect.y)
                 self.vel_y = 0.0
 
+        # Galho: só segura quem estava em cima dele e desceu (por baixo, atravessa).
+        if self.vel_y > 0:
+            for g in galhos:
+                if pes_antes <= g.top < self.rect.bottom and self._em_cima_de(g):
+                    self.rect.bottom = g.top
+                    self.y = float(self.rect.y)
+                    self.vel_y = 0.0
+                    self.no_chao = True
+                    break
+
         # Sensor de pé: encostada no chão (sem sobrepor) também conta como no chão.
         # Sem isto, a gravidade de meio pixel por quadro faz o estado piscar.
         if not self.no_chao and self.vel_y >= 0:
-            if self.rect.move(0, 1).collidelist(plataformas) != -1:
+            no_galho = any(self.rect.bottom == g.top and self._em_cima_de(g) for g in galhos)
+            if no_galho or self.rect.move(0, 1).collidelist(plataformas) != -1:
                 self.no_chao = True
                 self.vel_y = 0.0
                 self.y = float(self.rect.y)
 
+    def _em_cima_de(self, r: pygame.Rect) -> bool:
+        """Os pés estão na mesma faixa horizontal de `r`?"""
+        return self.rect.right > r.left and self.rect.left < r.right
+
+    # ---------- cipó ----------
+
+    def _tentar_agarrar(self, cipos: list) -> None:
+        for cipo in cipos:
+            if cipo.segurado or self.tempo_desde_soltar < cipo.cfg["tempo_sem_pegar"]:
+                continue
+            raio = cipo.onde_pegar(self.rect)
+            if raio is not None:
+                cipo.pegar(raio, self.vel_x, self.vel_y)
+                self.cipo = cipo
+                self.embalo = False
+                self._seguir_cipo()
+                return
+
+    def _balancar(self, dt: float, comandos: Comandos, plataformas: list[pygame.Rect]) -> None:
+        cipo = self.cipo
+        if comandos.pulo_apertado:
+            self._soltar_cipo()
+            return
+        direcao = int(comandos.direita) - int(comandos.esquerda)
+        if direcao:
+            self.olhando = direcao
+        angulo_antes = cipo.angulo
+        cipo.atualizar(dt, direcao)
+        self._seguir_cipo()
+        if self.rect.collidelist(plataformas) != -1:  # o balanço bateu numa parede
+            cipo.desfazer(angulo_antes)
+            self._seguir_cipo()
+        self.vel_x, self.vel_y = cipo.velocidade()
+
+    def _seguir_cipo(self) -> None:
+        """Põe a mão do personagem no ponto em que ele segura o cipó."""
+        mx, my = self.cipo.ponto(self.cipo.raio)
+        self.x = mx - self.rect.width / 2
+        self.y = my - self.cipo.cfg["mao"]
+        self._sincronizar_rect()
+        self.no_chao = False
+
+    def _soltar_cipo(self) -> None:
+        """Pulo para fora do cipó: leva a velocidade do balanço e ganha um impulso para cima."""
+        cfg = self.cipo.cfg
+        vx, vy = self.cipo.velocidade()
+        limite = cfg["velocidade_soltar_max"]
+        self.vel_x = max(-limite, min(vx, limite))
+        self.vel_y = max(-limite, min(vy, 0.0) - cfg["impulso_soltar"])
+        self._largar_cipo()
+        self.embalo = True
+        self.tempo_desde_pulo = 999.0  # o aperto que soltou não vira outro pulo
+        self.tempo_desde_chao = 999.0
+
+    def _largar_cipo(self) -> None:
+        if self.cipo is not None:
+            self.cipo.soltar()
+            self.cipo = None
+            self.tempo_desde_soltar = 0.0
+
     def _atualizar_estado(self) -> None:
-        if not self.no_chao:
+        if self.cipo is not None:
+            self.estado = Estado.PENDURADO
+        elif not self.no_chao:
             self.estado = Estado.PULANDO if self.vel_y < 0 else Estado.CAINDO
         elif abs(self.vel_x) > 1:
             self.estado = Estado.ANDANDO
