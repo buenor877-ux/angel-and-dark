@@ -156,7 +156,8 @@ def montar(nome: str) -> None:
         "[quadros]",
     ]
     linhas += [f"{anim} = {rects}" for anim, rects in indice.items()]
-    (SAIDA / f"{nome}.toml").write_text("\n".join(linhas) + "\n", encoding="utf-8")
+    texto = "\n".join(linhas) + "\n"
+    (SAIDA / f"{nome}.toml").write_text(texto, encoding="utf-8", newline="\n")
     tomllib.loads((SAIDA / f"{nome}.toml").read_text(encoding="utf-8"))  # confere
     print(f"{nome}: {len(quadros)} quadros, folha {largura}x{altura}")
 
