@@ -1,4 +1,4 @@
-"""Uma fase: tamanho, colisão, perigos, checkpoints, início, chegada e o desenho do cenário.
+"""Uma fase: tamanho, colisão, perigos, checkpoints, itens, início, chegada e o desenho do cenário.
 
 A fase não sabe de onde veio (Tiled, dicionário de teste). Quem cria é o carregador_fases.py.
 """
@@ -31,6 +31,14 @@ def _lugar_inimigo(dados: list) -> LugarInimigo:
     return LugarInimigo(dados[0], pygame.Rect(*dados[1:5]), propriedades)
 
 
+@dataclass
+class LugarSecreto:
+    """Onde fica um item secreto (área no mundo) e a imagem dele, se tiver."""
+
+    area: pygame.Rect
+    imagem: pygame.Surface | None = None
+
+
 class Checkpoint:
     """Bandeirinha que vira o novo ponto de volta quando o personagem passa por ela."""
 
@@ -59,6 +67,8 @@ class Fase:
         perigos: list[pygame.Rect] | None = None,
         checkpoints: list[Checkpoint] | None = None,
         inimigos: list[LugarInimigo] | None = None,
+        orbes: list[tuple[int, int]] | None = None,
+        secretos: list[LugarSecreto] | None = None,
         desenho: pygame.Surface | None = None,
         desenho_frente: pygame.Surface | None = None,
         nome: str = "",
@@ -72,6 +82,8 @@ class Fase:
         self.perigos = perigos or []  # encostou, leva dano
         self.checkpoints = sorted(checkpoints or [], key=lambda c: c.rect.x)
         self.inimigos = sorted(inimigos or [], key=lambda i: i.area.x)
+        self.orbes = orbes or []  # centro de cada orbe
+        self.secretos = sorted(secretos or [], key=lambda s: s.area.x)  # numerados da esquerda
         self.desenho = desenho  # cenário desenhado atrás do personagem
         self.desenho_frente = desenho_frente  # desenhado na frente (água, por exemplo)
         self.nome = nome
@@ -95,6 +107,8 @@ class Fase:
             perigos=[pygame.Rect(*p) for p in dados.get("perigos", [])],
             checkpoints=[Checkpoint(pygame.Rect(*c)) for c in dados.get("checkpoints", [])],
             inimigos=[_lugar_inimigo(i) for i in dados.get("inimigos", [])],
+            orbes=[tuple(o) for o in dados.get("orbes", [])],
+            secretos=[LugarSecreto(pygame.Rect(*s)) for s in dados.get("secretos", [])],
         )
 
     @property

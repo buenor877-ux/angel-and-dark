@@ -197,3 +197,87 @@ def test_ponto_de_volta_e_o_ultimo_checkpoint_ativo(floresta):
     assert floresta.ponto_de_volta() == checkpoint.pes
     for c in floresta.checkpoints:  # não deixa o estado vazar para outros testes
         c.ativo = False
+
+
+# ---------- orbes e secretos: dá para pegar todos? ----------
+
+
+def corpo_toca(de: pygame.Rect, item: pygame.Rect) -> bool:
+    """Pulando de cima de `de`, o corpo do personagem encosta em `item`?
+
+    Simula o pulo com a física dos personagens (já com a margem de 85%), quadro a
+    quadro, até ele voltar à altura de onde saiu. A cada instante, ele pode ter
+    andado no ar qualquer distância até o máximo, para os dois lados.
+    Itens mais baixos que `de` são testados a partir do chão de baixo.
+    """
+    for chave in ("angel", "dark"):
+        cfg = carregar_config(chave)
+        v, g, vel = cfg["forca_pulo"], cfg["gravidade"], cfg["velocidade"]
+        meia_largura, altura = cfg["largura"] / 2, cfg["altura"]
+        t = 0.0
+        tocou = False
+        while not tocou:
+            subida = (v * t - g * t * t / 2) * MARGEM
+            if t > 0 and subida < 0:
+                break  # voltou à altura de onde pulou
+            anda = vel * t * MARGEM + meia_largura
+            pes = de.top - subida
+            toca_x = de.left - anda < item.right and item.left < de.right + anda
+            toca_y = pes - altura < item.bottom and item.top < pes
+            tocou = toca_x and toca_y
+            t += 1 / 120
+        if not tocou:
+            return False
+    return True
+
+
+def itens(fase: Fase) -> list[pygame.Rect]:
+    orbes = []
+    for centro in fase.orbes:
+        r = pygame.Rect(0, 0, 24, 24)
+        r.center = centro
+        orbes.append(r)
+    return orbes + [s.area for s in fase.secretos]
+
+
+def test_floresta_tem_100_orbes_e_3_secretos(floresta):
+    """Decisão da Parte 9: quem pega tudo numa fase ganha exatamente 1 vida."""
+    assert len(floresta.orbes) == config.carregar("coletaveis")["orbe"]["por_vida"] == 100
+    assert len(floresta.secretos) == 3
+    assert all(s.imagem is not None for s in floresta.secretos)
+
+
+def test_toda_orbe_e_todo_secreto_sao_alcancaveis(floresta):
+    sup = floresta.superficies
+    visitadas = [sup[i] for i in alcancaveis(floresta)]
+    faltando = [tuple(i) for i in itens(floresta) if not any(corpo_toca(s, i) for s in visitadas)]
+    assert not faltando, f"itens impossíveis de pegar: {faltando}"
+
+
+def test_nenhum_item_dentro_de_bloco_ou_em_cima_de_espinho(floresta):
+    for item in itens(floresta):
+        assert item.collidelist(floresta.plataformas) == -1, f"item dentro do chão: {item}"
+        assert item.collidelist(floresta.perigos) == -1, f"item no espinho: {item}"
+
+
+def test_secreto_nao_se_pega_so_andando(floresta):
+    """Secreto pede exploração: parado em qualquer chão, o corpo não alcança."""
+    altura = carregar_config("angel")["altura"]
+    for s in floresta.secretos:
+        for chao in floresta.superficies:
+            corpo = pygame.Rect(chao.left, chao.top - altura, chao.width, altura)
+            assert not corpo.colliderect(s.area), f"secreto em {s.area} se pega andando"
+
+
+def test_um_secreto_fica_escondido_atras_da_folhagem(floresta):
+    """O 3º secreto está atrás de cenário: a folhagem (desenhada na frente) cobre o meio dele."""
+    frente = floresta.desenho_frente
+    cobertos = [s for s in floresta.secretos if frente.get_at(s.area.center)[:3] != (255, 0, 255)]
+    assert len(cobertos) == 1
+
+
+def test_o_teste_de_alcance_dos_itens_reprova_item_alto_demais():
+    chao = pygame.Rect(0, 900, 2000, 100)
+    assert corpo_toca(chao, pygame.Rect(100, 820, 24, 24))  # um pulo pega
+    assert not corpo_toca(chao, pygame.Rect(100, 700, 24, 24))  # alto demais
+    assert not corpo_toca(chao, pygame.Rect(2400, 880, 24, 24))  # longe demais

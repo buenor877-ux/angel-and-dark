@@ -1,0 +1,36 @@
+# Números das orbes e dos itens secretos. Mude aqui para ajustar, sem mexer no código.
+# Distâncias em pixels da tela (já com a escala 2 do mapa), tempos em segundos.
+# ONDE cada orbe e cada secreto fica é desenhado no Tiled (camada "objetos" do mapa).
+
+[orbe]
+por_vida = 100                   # juntou 100: ganha 1 vida e o contador volta a 0
+raio = 7                         # tamanho da bolinha desenhada
+area = 24                        # quadrado de coleta (um pouco maior que o desenho: pegar é fácil)
+cor = [255, 214, 92]             # dourado: não confunde com o pólen (branco, 3 px) nem com a semente
+cor_brilho = [255, 250, 220]     # o reflexo no alto da bolinha
+cor_borda = [110, 64, 24]        # contorno escuro, como a arte da Kenney
+balanco = 3                      # sobe e desce 3 px, para parecer viva
+velocidade_balanco = 3.0
+
+# O "estalo" ao pegar: um anel que cresce e 4 faíscas que se afastam.
+[orbe.efeito]
+duracao = 0.30
+raio_final = 20
+cor = [255, 240, 170]
+
+[secreto]
+balanco = 4
+velocidade_balanco = 2.0
+brilho_a_cada = 1.4              # de tanto em tanto, uma faísca pisca no secreto (até escondido na folhagem)
+
+[secreto.efeito]
+duracao = 0.6
+raio_final = 44
+cor = [150, 220, 255]
+
+# Texto que sobe da cabeça do personagem ("+1 VIDA!", "Secreto 1/3!").
+[aviso]
+duracao = 1.4
+subida = 50                      # px que o texto sobe enquanto dura
+cor_vida = [255, 214, 92]
+cor_secreto = [150, 220, 255]
