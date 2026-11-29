@@ -8,6 +8,10 @@ Regra das orbes e dos secretos ao morrer (Parte 9):
 
 Cipós e galhos podres (Parte 10) voltam ao lugar quando o personagem perde uma vida,
 como os inimigos: são cenário, o trecho recomeça igual.
+
+Som (Parte 16): cada peça anota os sons dela numa lista `sons`; no fim do quadro a
+cena junta todas e manda o tocador tocar. A música da fase troca para a da luta
+enquanto a arena está fechada.
 """
 
 from enum import Enum
@@ -29,6 +33,7 @@ from jogo.inimigos.chefes import EstadoChefe
 from jogo.interface.hud import Hud
 from jogo.nucleo import config
 from jogo.nucleo.controles import ler_comandos
+from jogo.nucleo.som import som
 
 TEMPO_MENSAGEM = 2.0  # segundos mostrando "Fase concluída!" ou "Game Over"
 
@@ -38,7 +43,7 @@ def texto_ajuda(personagem) -> str:
     teclas = ("J/Z", "K/X", "L/Shift", "S/Baixo")
     nomes = [a["nome"] for a in (*personagem.ataques, *personagem.poderes)]
     poderes = "   ".join(f"{t}: {n}" for t, n in zip(teclas, nomes, strict=False))
-    return f"A/D: andar   W/Espaço: pular e soltar o cipó   Esc: trocar\n{poderes}"
+    return f"A/D: andar   W/Espaço: pular e soltar o cipó   Esc: trocar   M: som\n{poderes}"
 
 
 class EstadoFase(Enum):
@@ -80,6 +85,9 @@ class CenaFase(Cena):
         self.fonte_grande = pygame.font.Font(None, 64)
         self.fonte_resumo = pygame.font.Font(None, 36)
         self.tempo = 0.0  # relógio da cena: balanço das orbes e brilho dos secretos
+        self.nome_fase = nome_fase
+        self.sons: list[str] = []  # os sons da própria cena (orbe, checkpoint...)
+        som.musica(nome_fase)
 
     def _criar_coletaveis(self) -> None:
         self.cfg_coletaveis = config.carregar("coletaveis")
@@ -113,6 +121,7 @@ class CenaFase(Cena):
 
     def _perder_vida(self) -> None:
         if self.personagem.vida.perder_vida():
+            self.sons.append("personagens/perdeu_vida")
             self._colocar_personagem(self.fase.ponto_de_volta())
             for inimigo in self.inimigos:  # voltam todos, até os derrotados
                 inimigo.reiniciar()
@@ -125,6 +134,8 @@ class CenaFase(Cena):
             # Orbes e secretos já pegos continuam pegos (veja o topo do arquivo).
         else:
             self.estado = EstadoFase.FIM_DE_JOGO
+            som.musica(None)
+            self.sons.append("interface/fim_de_jogo")
 
     def atualizar(self, dt: float, eventos: list[pygame.event.Event]) -> None:
         if any(e.type == pygame.KEYDOWN and e.key == pygame.K_ESCAPE for e in eventos):
@@ -147,6 +158,7 @@ class CenaFase(Cena):
                     self.jogo.iniciar_fase(type(self.personagem))
                 else:
                     self.jogo.ir_para_escolha(type(self.personagem))
+            som.tocar_todos(self.sons)
             return
 
         p = self.personagem
@@ -154,7 +166,8 @@ class CenaFase(Cena):
         self._cenario(dt)
         galhos = self.fase.galhos + [g.rect for g in self.galhos_podres if g.firme]
         p.atualizar(dt, ler_comandos(eventos), self.solidos, galhos, self.cipos)
-        self.fase.ativar_checkpoints(p.rect)
+        if self.fase.ativar_checkpoints(p.rect):
+            self.sons.append("cenario/checkpoint")
         self._inimigos(dt, pes_antes)
         self._chefe(dt)
         self._projeteis(dt)
@@ -169,12 +182,26 @@ class CenaFase(Cena):
             self._perder_vida()
         elif self.fase.chegou(p.rect) and (self.chefe is None or self.chefe.purificada):
             self.estado = EstadoFase.CONCLUIDA
+            som.musica(None)
+            self.sons.append("interface/fase_concluida")
         else:
             x_antes = self.camera.x
             self.camera.atualizar(dt, p.rect, p.olhando, p.no_chao)
             if self.arena_fechada:  # na luta, a câmera não segue o jogador: mostra a arena
                 self.camera.x = x_antes
                 self._enquadrar_arena(dt)
+            som.musica(f"{self.nome_fase}_chefe" if self.arena_fechada else self.nome_fase)
+        self._tocar_sons()
+
+    def _tocar_sons(self) -> None:
+        """Junta os sons de todas as peças deste quadro e toca (cada um uma vez só)."""
+        fontes = [self.personagem, *self.inimigos]
+        if self.chefe is not None:
+            fontes.append(self.chefe)
+        for peca in fontes:
+            self.sons.extend(peca.sons)
+            peca.sons.clear()
+        som.tocar_todos(self.sons)
 
     # ---------- sub-chefe (Parte 13) ----------
 
@@ -232,6 +259,7 @@ class CenaFase(Cena):
             if not cipo.segurado:  # o cipó segurado é movido pelo personagem
                 cipo.atualizar(dt)
         for galho in self.galhos_podres:
+            antes = galho.estado
             pisado = (
                 p.no_chao
                 and p.rect.bottom == galho.rect.top
@@ -239,6 +267,8 @@ class CenaFase(Cena):
                 and p.rect.left < galho.rect.right
             )
             galho.atualizar(dt, pisado)
+            if galho.estado != antes and galho.estado.value == "tremendo":
+                self.sons.append("cenario/galho_rachando")
 
     def _inimigos(self, dt: float, pes_antes: float) -> None:
         """Move os inimigos e resolve o contato: pisão derrota, encostar de lado machuca."""
@@ -250,6 +280,7 @@ class CenaFase(Cena):
             inimigo.disparos.clear()
             if inimigo.foi_pisado(pes_antes, p.vel_y, p.rect):
                 inimigo.derrotar()
+                self.sons.append("inimigos/pisao")
                 cfg_geral = inimigo.cfg
             elif inimigo.machuca(p.rect):
                 p.levar_dano(inimigo.rect.centerx)
@@ -264,6 +295,8 @@ class CenaFase(Cena):
         alvos = self.inimigos + ([self.chefe] if self.chefe is not None else [])
         for golpe in self.golpes:
             golpe.atualizar(dt, self.solidos, alvos, self.projeteis)
+            self.sons.extend(golpe.sons)  # o estrondo do soco, o buraco negro abrindo
+            golpe.sons.clear()
         self.golpes = [g for g in self.golpes if g.ativo]
         self.projeteis = [pr for pr in self.projeteis if pr.ativo]  # rebatidas ou sugadas
 
@@ -290,15 +323,18 @@ class CenaFase(Cena):
             if orbe.coletado or not orbe.rect.colliderect(p.rect):
                 continue
             orbe.coletado = True
+            self.sons.append("cenario/orbe")
             p.energia.ganhar(p.energia.cfg["por_orbe"])
             self.efeitos.append(Estalo(orbe.rect.center, cfg["orbe"]["efeito"]))
             if self.placar.pegar_orbe():
                 p.vida.ganhar_vida()
+                self.sons.append("cenario/vida_extra")
                 self._avisar("+1 VIDA!", cfg["aviso"]["cor_vida"])
         for secreto in self.secretos:
             if secreto.coletado or not secreto.rect.colliderect(p.rect):
                 continue
             secreto.coletado = True
+            self.sons.append("cenario/secreto")
             self.placar.pegar_secreto()
             self.efeitos.append(Estalo(secreto.rect.center, cfg["secreto"]["efeito"]))
             total = self.placar.total_secretos

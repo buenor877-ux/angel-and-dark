@@ -5,6 +5,7 @@ import sys
 import pygame
 
 from jogo.cenas.cena import Cena
+from jogo.nucleo.som import som
 from jogo.personagens.angel import Angel
 from jogo.personagens.dark import Dark
 
@@ -28,6 +29,7 @@ class CenaEscolha(Cena):
         self.fonte_titulo = pygame.font.Font(None, 48)
         self.fonte = pygame.font.Font(None, 28)
         self.amostras = [classe.criar((0, 0)) for classe in OPCOES]  # só para nome e cor
+        som.musica(jogo.cfg["mapa"]["fase_inicial"])  # a música da Floresta já no menu
 
     @property
     def personagem_escolhido(self):
@@ -39,9 +41,12 @@ class CenaEscolha(Cena):
                 continue
             if e.key in TECLAS_ESQUERDA:
                 self.selecionado = (self.selecionado - 1) % len(OPCOES)
+                som.tocar("interface/mover")
             elif e.key in TECLAS_DIREITA:
                 self.selecionado = (self.selecionado + 1) % len(OPCOES)
+                som.tocar("interface/mover")
             elif e.key in TECLAS_CONFIRMAR:
+                som.tocar("interface/confirmar")
                 self.jogo.iniciar_fase(self.personagem_escolhido)
                 return
             elif e.key == pygame.K_ESCAPE:

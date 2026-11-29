@@ -89,6 +89,8 @@ class Personagem:
         # Golpes que o personagem acabou de soltar. A cena recolhe e cuida deles,
         # do mesmo jeito que faz com as sementes da planta.
         self.golpes_novos: list = []
+        # Sons que aconteceram neste quadro (Parte 16): a cena recolhe e toca.
+        self.sons: list[str] = []
         # O que os poderes de cenário mudam (cada personagem ajusta em `usar_poderes`).
         self.multiplicador_velocidade = 1.0
         self.pode_pular = True
@@ -160,6 +162,7 @@ class Personagem:
                 continue  # sem energia: a barra pisca e nada acontece
             classe = golpes.TIPOS[cfg["tipo"]]
             self.golpes_novos.append(classe(cfg, self.rect.copy(), self.olhando))
+            self.sons.append(cfg["som"])
             self.recargas[i] = cfg["recarga"]
             self.tempo_poder = self.cfg_visual["tempo_poder"]
             self.ataque_animado = (f"ataque{i + 1}", self.cfg_animacao["tempo_ataque"])
@@ -169,6 +172,7 @@ class Personagem:
         if not self.vida.levar_dano():
             return False
         self._largar_cipo()  # levou dano pendurado: cai do cipó
+        self.sons.append("personagens/dano")
         lado = 1 if self.rect.centerx >= origem_x else -1
         self.vel_x = lado * self.vida.cfg["empurrao_x"]
         self.vel_y = -self.vida.cfg["empurrao_y"]
@@ -201,6 +205,7 @@ class Personagem:
         pode_pular = self.tempo_desde_chao <= self.cfg["tempo_coiote"]
         quer_pular = self.tempo_desde_pulo <= self.cfg["tempo_buffer_pulo"]
         if pode_pular and quer_pular:
+            self.sons.append("personagens/pulo")
             self.vel_y = -self.cfg["forca_pulo"]
             self.no_chao = False
             self.tempo_desde_chao = 999.0  # impede pulo duplo pelo coiote
@@ -275,6 +280,7 @@ class Personagem:
             raio = cipo.onde_pegar(self.rect)
             if raio is not None:
                 cipo.pegar(raio, self.vel_x, self.vel_y)
+                self.sons.append("personagens/cipo_pegar")
                 self.cipo = cipo
                 self.embalo = False
                 self._seguir_cipo()
@@ -312,6 +318,7 @@ class Personagem:
         self.vel_x = max(-limite, min(vx, limite))
         self.vel_y = max(-limite, min(vy, 0.0) - cfg["impulso_soltar"])
         self._largar_cipo()
+        self.sons.append("personagens/cipo_soltar")
         self.embalo = True
         self.tempo_desde_pulo = 999.0  # o aperto que soltou não vira outro pulo
         self.tempo_desde_chao = 999.0

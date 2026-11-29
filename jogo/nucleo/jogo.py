@@ -12,13 +12,16 @@ import pygame
 from jogo.cenas.cena_escolha import OPCOES, CenaEscolha
 from jogo.cenas.cena_fase import CenaFase
 from jogo.nucleo import config
+from jogo.nucleo.som import Tocador, som
 
 NO_NAVEGADOR = sys.platform == "emscripten"
 
 
 class Jogo:
     def __init__(self):
+        Tocador.preparar()  # antes do pygame.init: o formato do som
         pygame.init()
+        som.iniciar()
         self.cfg = config.carregar("jogo")
         janela = self.cfg["janela"]
         self.tela = pygame.display.set_mode((janela["largura"], janela["altura"]))
@@ -55,6 +58,8 @@ class Jogo:
             eventos = pygame.event.get()
             if any(e.type == pygame.QUIT for e in eventos):
                 self.rodando = False
+            if any(e.type == pygame.KEYDOWN and e.key == pygame.K_m for e in eventos):
+                som.alternar()  # M liga e desliga o som, em qualquer tela
 
             self.cena.atualizar(dt, eventos)
             self.cena.desenhar(self.tela)

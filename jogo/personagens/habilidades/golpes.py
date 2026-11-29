@@ -38,6 +38,7 @@ class Golpe:
         self.tempo = 0.0
         self.ativo = True
         self.atingidos: set[int] = set()  # id() dos inimigos já acertados
+        self.sons: list[str] = []  # a cena recolhe e toca (Parte 16)
 
     @property
     def tremor(self) -> float:
@@ -157,6 +158,7 @@ class Soco(Golpe):
         self.acertou_algo = True
         if self.tempo_impacto is None:
             self.tempo_impacto = self.tempo
+            self.sons.append("personagens/estrondo")
 
     def desenhar(self, tela, camera) -> None:
         r = camera.na_tela(self.rect)
@@ -379,6 +381,7 @@ class EsferaNegra(Golpe):
             self.x += self.direcao * cfg["velocidade"] * dt
             if self.tempo >= cfg["voo"] or self.rect.collidelist(solidos) != -1:
                 self.aberto = True
+                self.sons.append("personagens/buraco_negro")
             return
         self.tempo_aberto += dt
         cx, cy = self.centro

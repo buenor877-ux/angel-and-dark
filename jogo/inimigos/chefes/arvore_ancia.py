@@ -138,6 +138,7 @@ class ArvoreAncia:
         self.balanco = None  # tempo que falta do aviso dos frutos (copa balançando)
         self.raizes: list[Raiz] = []
         self.disparos: list[Projetil] = []  # a cena recolhe, como as sementes da planta
+        self.sons: list[str] = []  # a cena recolhe e toca (Parte 16)
         self.puxao = None  # o buraco negro marca; a árvore é grande demais para esticar
 
     # ---------- estado ----------
@@ -157,6 +158,7 @@ class ArvoreAncia:
 
     def acordar(self) -> None:
         if self.estado == EstadoChefe.DORMINDO:
+            self.sons.append("inimigos/acordou")
             self.estado = EstadoChefe.LUTANDO
             self.cronometro = self.cfg["pausa"][0]
 
@@ -166,7 +168,9 @@ class ArvoreAncia:
             return
         self.vida = max(0, self.vida - dano)
         self.tempo_invulneravel = self.cfg["tempo_invulneravel"]
+        self.sons.append("inimigos/chefe_golpe")
         if self.vida == 0:
+            self.sons.append("inimigos/purificacao")
             self.estado = EstadoChefe.PURIFICANDO
             self.tempo_estado = 0.0
             self.raizes.clear()
@@ -206,7 +210,10 @@ class ArvoreAncia:
         if self.estado != EstadoChefe.LUTANDO:
             return
         for raiz in self.raizes:
+            saindo = not raiz.ativa and raiz.tempo < raiz.aviso
             raiz.atualizar(dt)
+            if saindo and raiz.ativa:
+                self.sons.append("inimigos/raiz_sai")
         self.raizes = [r for r in self.raizes if not r.acabou]
 
         if self.balanco is not None:  # copa balançando: os frutos vêm aí
@@ -235,6 +242,7 @@ class ArvoreAncia:
         para onde ele tenderia a fugir."""
         cfg = self.cfg["raiz"]
         i = self.etapa - 1
+        self.sons.append("inimigos/raiz_aviso")
         lado = -1 if alvo.centerx < self.area.centerx else 1
         for n in range(cfg["quantidade"][i]):
             x = alvo.centerx + n * lado * cfg["distancia_segunda"]
@@ -255,6 +263,7 @@ class ArvoreAncia:
         tempo = (-vy + math.sqrt(vy * vy + 2 * g * queda)) / g  # tempo até chegar nos pés dele
         vx = (alvo.centerx - x0) / tempo
         n = cfg["quantidade"][self.etapa - 1]
+        self.sons.append("inimigos/frutos")
         fatores = [1.0] if n == 1 else [1 - cfg["leque"], 1.0, 1 + cfg["leque"]][:n]
         for fator in fatores:
             fruto = Projetil(

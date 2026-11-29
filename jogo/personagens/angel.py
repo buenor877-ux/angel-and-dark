@@ -39,6 +39,7 @@ class Angel(Personagem):
         if comandos.poder2_apertado and self._pode_usar(1):
             cfg = self.poderes[1]
             if self.energia.gastar(cfg["custo"]):
+                self.sons.append(cfg["som"])
                 self.tempo_visao = cfg["duracao"]
                 self.recargas_poder[1] = cfg["recarga"]
                 self.tempo_poder = self.cfg_visual["tempo_poder"]
@@ -64,6 +65,7 @@ class Angel(Personagem):
         self.recargas_poder[0] = cfg["recarga"]
         self.tempo_poder = self.cfg_visual["tempo_poder"]
         self.golpes_novos.append(Lampejo(cfg, origem, destino))
+        self.sons.append(cfg["som"])
 
     # ---------- desenho ----------
 
