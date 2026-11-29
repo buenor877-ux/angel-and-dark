@@ -319,7 +319,7 @@ def test_golpes_nao_usam_transparencia_e_desenham(poderes):
             return r
 
     corpo = pygame.Rect(400, 300, 32, 48)
-    for cfg in (*poderes["angel"].values(), *poderes["dark"].values()):
+    for cfg in (poderes[q][a] for q in ("angel", "dark") for a in ("ataque1", "ataque2")):
         from jogo.personagens.habilidades.golpes import TIPOS
 
         golpe = TIPOS[cfg["tipo"]](cfg, corpo, 1)

@@ -14,8 +14,11 @@ Tudo é desenhado com formas de cor cheia, sem transparência (leve na web).
 """
 
 import math
+import random
 
 import pygame
+
+DURACAO_ONDA = 0.30  # tempo da onda de choque do soco (o "estrondo")
 
 
 def _mao(corpo: pygame.Rect, direcao: int) -> tuple[int, int]:
@@ -28,7 +31,7 @@ class Golpe:
 
     def __init__(self, cfg: dict):
         self.cfg = cfg
-        self.dano = cfg["dano"]
+        self.dano = cfg.get("dano", 0)  # efeitos (como o lampejo do teletransporte) não têm dano
         self.tempo = 0.0
         self.ativo = True
         self.atingidos: set[int] = set()  # id() dos inimigos já acertados
@@ -37,12 +40,16 @@ class Golpe:
     def tremor(self) -> float:
         return 0.0
 
-    def _acertar(self, inimigo) -> bool:
-        """Acerta `inimigo` se ele ainda está vivo e não foi acertado por este golpe."""
+    def _acertar(self, inimigo, **efeito) -> bool:
+        """Acerta `inimigo` se ele ainda está vivo e não foi acertado por este golpe.
+
+        `efeito` diz como ele cai: arremesso=(vx, vy) (voa longe) ou
+        sugar_para=(x, y) (encolhe girando para dentro do buraco negro).
+        """
         if not inimigo.vivo or id(inimigo) in self.atingidos:
             return False
         self.atingidos.add(id(inimigo))
-        inimigo.levar_golpe(self.dano)
+        inimigo.levar_golpe(self.dano, **efeito)
         return True
 
     def atualizar(self, dt: float, solidos: list, inimigos: list, projeteis: list) -> None:
@@ -107,26 +114,45 @@ class Soco(Golpe):
         else:
             self.rect.right = corpo.left
         self.acertou_algo = False
+        self.tempo_impacto = None  # quando acertou: começa a onda de choque
 
     @property
     def tremor(self) -> float:
-        return self.cfg["tremor"] if self.acertou_algo and self.ativo else 0.0
+        if self.tempo_impacto is None or not self.ativo:
+            return 0.0
+        # Estrondo: treme forte no impacto e vai acalmando.
+        return self.cfg["tremor"] * max(0.0, 1 - (self.tempo - self.tempo_impacto) / DURACAO_ONDA)
 
     def atualizar(self, dt, solidos, inimigos, projeteis) -> None:
         super().atualizar(dt, solidos, inimigos, projeteis)
-        for inimigo in inimigos:
-            if inimigo.rect.colliderect(self.rect) and self._acertar(inimigo):
-                self.acertou_algo = True
-        if self.cfg.get("destroi_projeteis"):
-            for projetil in projeteis:
-                if projetil.ativo and projetil.rect.colliderect(self.rect):
-                    projetil.ativo = False
-                    self.acertou_algo = True
-        if self.tempo >= self.cfg["duracao"]:
+        cfg = self.cfg
+        if self.tempo <= cfg["duracao"]:  # só acerta enquanto o soco está "no ar"
+            arremesso = (self.direcao * cfg["arremesso_x"], -cfg["arremesso_y"])
+            for inimigo in inimigos:
+                if inimigo.rect.colliderect(self.rect) and self._acertar(
+                    inimigo, arremesso=arremesso
+                ):
+                    self._impacto()
+            if cfg.get("destroi_projeteis"):
+                for projetil in projeteis:
+                    if projetil.ativo and projetil.rect.colliderect(self.rect):
+                        projetil.ativo = False
+                        self._impacto()
+        fim = cfg["duracao"] if self.tempo_impacto is None else self.tempo_impacto + DURACAO_ONDA
+        if self.tempo >= fim:
             self.ativo = False
+
+    def _impacto(self) -> None:
+        self.acertou_algo = True
+        if self.tempo_impacto is None:
+            self.tempo_impacto = self.tempo
 
     def desenhar(self, tela, camera) -> None:
         r = camera.na_tela(self.rect)
+        if self.tempo_impacto is not None:
+            self._desenhar_onda(tela, r)
+        if self.tempo > self.cfg["duracao"]:
+            return
         p = min(1.0, self.tempo / self.cfg["duracao"])
         punho = pygame.Rect(0, 0, 18, 18)
         punho.center = (
@@ -147,6 +173,58 @@ class Soco(Golpe):
                 (x2, punho.centery + dy),
                 2,
             )
+
+    def _desenhar_onda(self, tela, r: pygame.Rect) -> None:
+        """O estrondo: dois anéis que crescem, faíscas e poeira saindo do ponto do impacto."""
+        p = min(1.0, (self.tempo - self.tempo_impacto) / DURACAO_ONDA)
+        centro = (r.centerx + self.direcao * r.width // 4, r.centery)
+        raio = self.cfg["onda_raio"]
+        pygame.draw.circle(tela, (255, 255, 255), centro, max(3, round(raio * p)), 3)
+        pygame.draw.circle(tela, self.cfg["cor"], centro, max(2, round(raio * 0.6 * p)), 2)
+        for i in range(8):
+            angulo = i * math.pi / 4 + 0.3
+            d = 10 + raio * 0.9 * p
+            x, y = centro[0] + math.cos(angulo) * d, centro[1] + math.sin(angulo) * d
+            lado = 6 if i % 2 else 4
+            pygame.draw.rect(
+                tela, (255, 240, 200), (round(x) - lado // 2, round(y) - lado // 2, lado, lado)
+            )
+
+
+# ---------------------------------------------------------------------------------
+# Teletransporte (Angel, Parte 12): só um efeito, não acerta ninguém
+# ---------------------------------------------------------------------------------
+
+
+class Lampejo(Golpe):
+    """Brilho de onde a Angel sumiu e de onde ela apareceu."""
+
+    DURACAO = 0.28
+
+    def __init__(self, cfg: dict, origem: pygame.Rect, destino: pygame.Rect):
+        super().__init__(cfg)
+        self.origem, self.destino = origem.copy(), destino.copy()
+
+    def atualizar(self, dt, solidos, inimigos, projeteis) -> None:
+        super().atualizar(dt, solidos, inimigos, projeteis)
+        if self.tempo >= self.DURACAO:
+            self.ativo = False
+
+    def desenhar(self, tela, camera) -> None:
+        p = self.tempo / self.DURACAO
+        # Origem: a silhueta some se fechando numa linha; destino: abre de uma linha.
+        for rect, fechando in ((self.origem, True), (self.destino, False)):
+            r = camera.na_tela(rect)
+            escala = (1 - p) if fechando else p
+            largura = max(2, round(r.width * escala))
+            faixa = pygame.Rect(0, 0, largura, r.height + 8)
+            faixa.center = r.center
+            pygame.draw.rect(tela, self.cfg["cor_borda"], faixa)
+            pygame.draw.rect(tela, self.cfg["cor"], faixa.inflate(-4, -4))
+            for i in range(4):  # brilhos subindo
+                y = r.bottom - round((i * 13 + p * 40) % r.height)
+                x = r.centerx + (-1) ** i * (6 + i * 3)
+                pygame.draw.rect(tela, self.cfg["cor"], (x - 2, y - 2, 4, 4))
 
 
 # ---------------------------------------------------------------------------------
@@ -207,13 +285,27 @@ class RaioNegro(Golpe):
                 tela, self.cfg["cor_borda"], (r.left, r.centery), (r.right, r.centery), 2
             )
             return
-        pygame.draw.rect(tela, self.cfg["cor_borda"], r.inflate(0, 6))
-        pygame.draw.rect(tela, self.cfg["cor"], r)
-        # Faíscas violeta ao longo do raio (mudam a cada quadro: parece energia).
-        passo = 22
-        for i, x in enumerate(range(r.left, r.right, passo)):
-            dy = (-1) ** (i + int(self.tempo * 30)) * (self.cfg["grossura"] // 2 + 3)
-            pygame.draw.rect(tela, self.cfg["cor_borda"], (x, r.centery + dy - 1, 6, 3))
+        # Descarga elétrica: um zigue-zague que muda de forma 30 vezes por segundo.
+        sorteio = random.Random(int(self.tempo * 30))  # mesmo quadro = mesmo desenho
+        zigue = self.cfg["zigue"]
+        inicio = r.left if self.direcao > 0 else r.right
+        pontos = [(inicio, r.centery)]
+        for x in range(18, r.width, 18):
+            pontos.append((inicio + self.direcao * x, r.centery + sorteio.randint(-zigue, zigue)))
+        pontos.append((inicio + self.direcao * r.width, r.centery))
+        if len(pontos) < 2:
+            return
+        grossura = self.cfg["grossura"]
+        pygame.draw.lines(tela, self.cfg["cor"], False, pontos, grossura)  # corpo roxo-escuro
+        pygame.draw.lines(
+            tela, self.cfg["cor_borda"], False, pontos, max(2, grossura // 4)
+        )  # miolo
+        for x, y in pontos[2:-1:3]:  # galhinhos da descarga
+            ponta = (
+                x + self.direcao * sorteio.randint(6, 16),
+                y + sorteio.choice((-1, 1)) * zigue * 2,
+            )
+            pygame.draw.line(tela, self.cfg["cor_borda"], (x, y), ponta, 2)
 
 
 class EsferaNegra(Golpe):
@@ -262,8 +354,10 @@ class EsferaNegra(Golpe):
                 continue
             chave = id(inimigo)
             self.tempo_dentro[chave] = self.tempo_dentro.get(chave, 0.0) + dt
+            # Quanto mais perto, mais ele estica e gira (o desenho; o corpo não muda).
+            inimigo.puxao = (cx, cy, 1 - distancia / cfg["raio_puxao"])
             if distancia <= cfg["raio_centro"] or self.tempo_dentro[chave] >= cfg["tempo_sugar"]:
-                self._acertar(inimigo)
+                self._acertar(inimigo, sugar_para=(cx, cy))
             elif distancia > 0:  # puxa para o centro, sem tirar do território dele
                 passo = min(distancia, cfg["forca_puxao"] * dt)
                 inimigo.x += dx / distancia * passo

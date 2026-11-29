@@ -10,6 +10,11 @@ Combinado com o mapa:
 - camada de blocos com `frente = true` → desenhada na frente do personagem (água);
 - camada de blocos com `galho = true` → plataforma de mão única: o personagem pisa
   em cima, mas atravessa por baixo (pula "através" do galho);
+- camada de blocos com `oculto = true` → sólida como o chão, mas INVISÍVEL: só
+  aparece com a super inteligência da Angel. (O Dark também pisa nela; só não a vê.)
+  Com `galho = true` junto, vira um galho invisível (de mão única);
+- camada de blocos com `parede = true` → sólida, mas o topo NÃO conta como chão
+  (ex.: o tronco gigante que vai até o teto do mundo). Ela é só um obstáculo.
 - camada de blocos com `podre = true` → cada trecho seguido de blocos vira um
   galho podre (mão única, treme e cai depois de pisado). Os blocos pintados são o
   desenho dele, então esta camada não entra no desenho fixo do cenário;
@@ -78,6 +83,9 @@ def carregar(nome: str, escala: int) -> Fase:
     perigos = []
     desenho = _camada_vazia(tamanho_mundo)
     desenho_frente = None
+    desenho_oculto = None
+    ocultos = [[False] * mapa.width for _ in range(mapa.height)]
+    paredes = [[False] * mapa.width for _ in range(mapa.height)]
 
     for camada in mapa.visible_layers:
         if not isinstance(camada, pytmx.TiledTileLayer):
@@ -93,7 +101,13 @@ def carregar(nome: str, escala: int) -> Fase:
                     podres[(x, y)] = pygame.transform.scale(imagem, (tam, tam))
             continue
         e_galho = bool(props.get("galho", False))
-        if props.get("frente", False):
+        e_oculto = bool(props.get("oculto", False))
+        e_parede = bool(props.get("parede", False))
+        e_solida = e_solida or e_parede or (e_oculto and not e_galho)
+        if e_oculto:
+            desenho_oculto = desenho_oculto or _camada_vazia(tamanho_mundo)
+            destino = desenho_oculto
+        elif props.get("frente", False):
             desenho_frente = desenho_frente or _camada_vazia(tamanho_mundo)
             destino = desenho_frente
         else:
@@ -109,6 +123,10 @@ def carregar(nome: str, escala: int) -> Fase:
                 solidos[y][x] = True
             if e_galho:
                 galhos[y][x] = True
+            if e_oculto:
+                ocultos[y][x] = True
+            if e_parede:
+                paredes[y][x] = True
             if e_perigo:
                 perigos.append(_area_de_dano(x, y, tam, altura_dano))
 
@@ -145,7 +163,7 @@ def carregar(nome: str, escala: int) -> Fase:
 
     rects_galhos = juntar_blocos(galhos, tam)
     galhos_podres = juntar_podres(podres, tam)
-    superficies = achar_superficies(solidos, tam) + rects_galhos
+    superficies = achar_superficies(solidos, tam, paredes) + rects_galhos
     superficies += [g.area for g in galhos_podres]
     return Fase(
         largura=tamanho_mundo[0],
@@ -160,6 +178,8 @@ def carregar(nome: str, escala: int) -> Fase:
         orbes=orbes,
         secretos=secretos,
         galhos=rects_galhos,
+        ocultos=juntar_blocos(ocultos, tam),
+        desenho_oculto=desenho_oculto,
         galhos_podres=galhos_podres,
         cipos=cipos,
         desenho=desenho,
@@ -258,18 +278,28 @@ def juntar_blocos(solidos: list[list[bool]], tam: int) -> list[pygame.Rect]:
     return resultado
 
 
-def achar_superficies(solidos: list[list[bool]], tam: int) -> list[pygame.Rect]:
-    """Topos onde dá para pisar: bloco sólido com espaço vazio logo acima."""
+def achar_superficies(
+    solidos: list[list[bool]], tam: int, paredes: list[list[bool]] | None = None
+) -> list[pygame.Rect]:
+    """Topos onde dá para pisar: bloco sólido com espaço vazio logo acima.
+
+    Blocos de `paredes` não contam (são obstáculos, ninguém precisa pisar neles).
+    """
+
+    def e_topo(x: int, y: int) -> bool:
+        if not solidos[y][x] or (paredes and paredes[y][x]):
+            return False
+        return y == 0 or not solidos[y - 1][x]
+
     superficies = []
     for y, linha in enumerate(solidos):
         x = 0
         while x < len(linha):
-            livre_acima = y == 0 or not solidos[y - 1][x]
-            if not (linha[x] and livre_acima):
+            if not e_topo(x, y):
                 x += 1
                 continue
             inicio = x
-            while x < len(linha) and linha[x] and (y == 0 or not solidos[y - 1][x]):
+            while x < len(linha) and e_topo(x, y):
                 x += 1
             superficies.append(pygame.Rect(inicio * tam, y * tam, (x - inicio) * tam, tam))
     return superficies

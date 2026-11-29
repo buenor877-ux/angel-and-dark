@@ -1,9 +1,14 @@
 """Dark, o personagem da escuridão.
 
 Movimento herdado de Personagem, igual ao da Angel (decisão de 28/11).
-Ataques (Parte 11, config/poderes.toml): raio negro (atravessa a linha toda) e
-poder da escuridão (esfera que vira buraco negro). Poderes de cenário
-(supervelocidade e sombras) vêm na Parte 12.
+Números em config/poderes.toml.
+- Ataques (Parte 11): raio negro (descarga que atravessa a linha) e poder da
+  escuridão (esfera que vira buraco negro).
+- Poderes de cenário (Parte 12), os dois de SEGURAR a tecla:
+  - Supervelocidade (L/Shift): corre bem mais rápido (e pula mais longe), gastando
+    energia enquanto está ligada.
+  - Sombra (S/seta para baixo): vira uma sombra baixinha que passa por frestas.
+    Como sombra não pula, não ataca e não agarra cipó. Só levanta quando há espaço.
 """
 
 import pygame
@@ -12,6 +17,7 @@ from jogo.personagens.personagem import Personagem
 
 COR_SOMBRA = (60, 24, 96)
 COR_BRILHO = (170, 90, 255)
+RASTRO = 4  # quantas "cópias" ficam atrás dele na supervelocidade
 
 
 class Dark(Personagem):
@@ -19,9 +25,77 @@ class Dark(Personagem):
     chave = "dark"
     cor_energia = COR_BRILHO  # violeta
 
+    def reiniciar_poderes(self) -> None:
+        self.veloz = False
+        self.sombra = False
+        self.rastro: list[pygame.Rect] = []
+        self.rect.height = self.cfg["altura"]  # de pé (pode ter caído como sombra)
+        self.multiplicador_velocidade = 1.0
+        self.pode_pular = self.pode_atacar = self.pode_agarrar = True
+
+    def usar_poderes(self, dt, comandos, solidos) -> None:
+        cfg_veloz, cfg_sombra = self.poderes
+        livre = not self.vida.sem_controle and self.cipo is None
+
+        # Sombra: liga no chão, segurando a tecla, enquanto tiver energia.
+        quer_sombra = comandos.poder2_segurado and livre and (self.sombra or self.no_chao)
+        ligar = quer_sombra and self.energia.gastar(cfg_sombra["custo_por_segundo"] * dt)
+        self._virar_sombra(ligar, solidos)
+
+        # Supervelocidade: segurando a tecla, enquanto tiver energia (não vale como sombra).
+        quer_veloz = comandos.poder1_segurado and livre and not self.sombra
+        self.veloz = quer_veloz and self.energia.gastar(cfg_veloz["custo_por_segundo"] * dt)
+
+        if self.veloz:
+            self.multiplicador_velocidade = cfg_veloz["multiplicador"]
+        elif self.sombra:
+            self.multiplicador_velocidade = cfg_sombra["velocidade"]
+        else:
+            self.multiplicador_velocidade = 1.0
+        self.pode_pular = self.pode_atacar = self.pode_agarrar = not self.sombra
+        if self.veloz or self.sombra:
+            self.tempo_poder = max(self.tempo_poder, 0.1)  # a sombra violeta fica acesa
+
+        self.rastro.append(self.rect.copy())
+        self.rastro = self.rastro[-RASTRO * 2 :] if self.veloz else []
+
+    def _virar_sombra(self, ligar: bool, solidos: list[pygame.Rect]) -> None:
+        altura_sombra = self.poderes[1]["altura"]
+        altura_normal = self.cfg["altura"]
+        if ligar and not self.sombra:
+            self._mudar_altura(altura_sombra)
+            self.sombra = True
+        elif not ligar and self.sombra:
+            em_pe = pygame.Rect(
+                self.rect.x, self.rect.bottom - altura_normal, self.rect.width, altura_normal
+            )
+            if em_pe.collidelist(solidos) != -1:
+                return  # ainda embaixo da fresta: continua sombra (sem gastar) até ter espaço
+            self._mudar_altura(altura_normal)
+            self.sombra = False
+
+    def _mudar_altura(self, altura: int) -> None:
+        """Muda a altura do corpo mantendo os pés no mesmo lugar."""
+        pes = self.rect.bottom
+        self.rect.height = altura
+        self.y = float(pes - altura)
+        self._sincronizar_rect()
+
+    # ---------- desenho ----------
+
+    def desenhar(self, tela: pygame.Surface, camera=None) -> None:
+        if self.rastro and camera is not None and self.vida.visivel:
+            for i, r in enumerate(self.rastro[:-1:2]):  # cópias violeta, das velhas às novas
+                lado = 4 + i * 2
+                copia = camera.na_tela(r).inflate(-lado * 2, -lado)
+                pygame.draw.rect(tela, COR_SOMBRA if i % 2 else COR_BRILHO, copia, 2)
+        super().desenhar(tela, camera)
+
     def desenhar_poder(self, tela: pygame.Surface, rect: pygame.Rect) -> None:
         """Sombra violeta em volta dele e "fumaça" subindo, enquanto usa um poder (docs/05)."""
-        p = self.tempo_poder / self.cfg_visual["tempo_poder"]
+        if self.sombra:
+            return  # como sombra, o desenho é a própria sombra
+        p = min(1.0, self.tempo_poder / self.cfg_visual["tempo_poder"])
         pygame.draw.rect(tela, COR_BRILHO, rect.inflate(8, 8))
         pygame.draw.rect(tela, COR_SOMBRA, rect.inflate(4, 4))
         for i, dx in enumerate((-10, 2, 12)):  # fiapos de fumaça saindo da barra do sobretudo
@@ -32,3 +106,14 @@ class Dark(Personagem):
             pygame.draw.rect(
                 tela, COR_BRILHO, (rect.centerx + dx - 1, rect.top - altura // 2, 3, altura // 3)
             )
+
+    def desenhar_corpo(self, tela: pygame.Surface, rect: pygame.Rect) -> None:
+        if not self.sombra:
+            super().desenhar_corpo(tela, rect)
+            return
+        # Sombra: uma mancha escura e achatada no chão, com o brilho violeta e os olhos.
+        mancha = rect.inflate(16, 0)
+        pygame.draw.ellipse(tela, COR_BRILHO, mancha)
+        pygame.draw.ellipse(tela, COR_SOMBRA, mancha.inflate(-4, -4))
+        olho = rect.right - 6 if self.olhando > 0 else rect.left + 2
+        pygame.draw.rect(tela, COR_BRILHO, (olho, rect.top + 5, 4, 3))

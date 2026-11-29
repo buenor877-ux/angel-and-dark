@@ -96,6 +96,7 @@ def test_superficies_sao_so_os_topos():
 # ---------- alcance: dá para chegar em todo lugar? ----------
 
 
+@cache
 def alcance_do_pulo():
     """Altura e distância máximas de um pulo, pelo personagem que alcança menos."""
     alcances = []
@@ -171,14 +172,95 @@ def pousos_do_cipo(ancora, comprimento, superficies: tuple) -> set[int]:
     return pousos_de_um(Angel, lugar, rects) & pousos_de_um(Dark, lugar, rects)
 
 
-def alcancaveis(fase: Fase, com_cipos: bool = True) -> set[int]:
-    """Percorre a fase como um jogador: parte de onde ele começa e marca tudo o que alcança.
+PODERES = config.carregar("poderes")
+ALTURA = carregar_config("angel")["altura"]  # altura do corpo (os dois são iguais)
+LARGURA = carregar_config("angel")["largura"]
 
+
+def trechos(fase: Fase) -> tuple[list[pygame.Rect], set[tuple[int, int]]]:
+    """Os chãos cortados onde uma parede atravessa a altura do corpo (Parte 12).
+
+    Ex.: o tronco gigante corta o chão em dois trechos. Devolve os trechos e as
+    "frestas": pares de trechos vizinhos separados só por uma parede que deixa um
+    vão embaixo, baixo demais para passar de pé, mas onde passa a sombra do Dark.
+    """
+    altura_sombra = PODERES["dark"]["poder2"]["altura"]
+    pedacos: list[pygame.Rect] = []
+    frestas: set[tuple[int, int]] = set()
+    for s in fase.superficies:
+        faixa = pygame.Rect(s.left, s.top - ALTURA, s.width, ALTURA)
+        cortes = sorted((r for r in fase.plataformas if r.colliderect(faixa)), key=lambda r: r.left)
+        x = s.left
+        anterior = None  # índice do trecho antes do corte
+        fresta = True  # os cortes desde o último trecho deixam passar a sombra?
+        for r in cortes:
+            if r.left > x:
+                pedacos.append(pygame.Rect(x, s.top, r.left - x, s.height))
+                if anterior is not None and fresta:
+                    frestas.add((anterior, len(pedacos) - 1))
+                anterior, fresta = len(pedacos) - 1, True
+            fresta = fresta and r.bottom <= s.top - altura_sombra
+            x = max(x, r.right)
+        if x < s.right:
+            pedacos.append(pygame.Rect(x, s.top, s.right - x, s.height))
+            if anterior is not None and fresta:
+                frestas.add((anterior, len(pedacos) - 1))
+    return pedacos, frestas
+
+
+def paredes_no_caminho(de: pygame.Rect, para: pygame.Rect, fase: Fase) -> list[pygame.Rect]:
+    """Blocos entre os dois chãos altos demais para passar pulando (paredes de verdade)."""
+    if vao_horizontal(de, para) == 0:
+        return []
+    altura_max, _ = alcance_do_pulo()
+    esq, dir_ = (de, para) if de.right <= para.left else (para, de)
+    vao = pygame.Rect(esq.right, 0, dir_.left - esq.right, fase.altura)
+    topo_dos_pes = de.top - altura_max  # até onde os pés sobem no pulo
+    baixo = min(de.top, para.top) - ALTURA  # o corpo passa a esta altura
+    return [
+        r
+        for r in fase.plataformas
+        if r.colliderect(vao) and r.top < topo_dos_pes and r.bottom > baixo
+    ]
+
+
+def ligacoes(quem: str, de: pygame.Rect, para: pygame.Rect, fase: Fase) -> bool:
+    """Saindo de `de`, `quem` chega em `para` pulando (e usando os poderes dele)?
+
+    quem = "nenhum" (sem poderes), "angel" ou "dark".
+    """
+    altura_max, dist_max = alcance_do_pulo()
+    if de.top - para.top > altura_max:
+        return False
+    vao = vao_horizontal(de, para)
+    paredes = paredes_no_caminho(de, para, fase)
+    if vao <= dist_max and not paredes:
+        return True
+    poderes = PODERES
+    if quem == "angel":
+        # Pula e se teletransporta no ar: alcance do pulo + a distância do teletransporte.
+        # Atravessa paredes que cabem no teletransporte (o corpo precisa caber do outro lado).
+        distancia = poderes["angel"]["poder1"]["distancia"]
+        grossura = sum(r.width for r in paredes)
+        return vao <= dist_max + distancia * MARGEM and grossura <= (distancia - LARGURA) * MARGEM
+    if quem == "dark":
+        # Supervelocidade: pula mais longe (mas não atravessa parede).
+        multiplicador = poderes["dark"]["poder1"]["multiplicador"]
+        return vao <= dist_max * multiplicador and not paredes
+    return False
+
+
+def alcancaveis(fase: Fase, quem: str = "os dois", com_cipos: bool = True) -> set[int]:
+    """Percorre a fase como um jogador: parte de onde ele começa e marca os trechos que alcança.
+
+    `quem`: "angel", "dark", "nenhum" (sem poderes de cenário) ou "os dois" (o
+    que os dois alcançam: a regra do jogo é que a fase se vence com qualquer um).
     Cada cipó é mais um "lugar": chega-se nele pulando de um chão (o corpo encosta
     no cipó) e, dele, nos chãos onde a simulação do balanço pousa.
     """
-    altura_max, dist_max = alcance_do_pulo()
-    sup = fase.superficies
+    if quem == "os dois":
+        return alcancaveis(fase, "angel", com_cipos) & alcancaveis(fase, "dark", com_cipos)
+    sup, frestas = trechos(fase)
     cipos = list(fase.cipos) if com_cipos else []
     x, y = fase.inicio
     pe = pygame.Rect(x, y, 1, 40)
@@ -186,8 +268,13 @@ def alcancaveis(fase: Fase, com_cipos: bool = True) -> set[int]:
     visitadas = {primeira}
     fila = [primeira]
     while fila:
-        atual = sup[fila.pop()]
-        novas = {i for i, s in enumerate(sup) if da_para_ir(atual, s, altura_max, dist_max)}
+        i_atual = fila.pop()
+        atual = sup[i_atual]
+        novas = {i for i, s in enumerate(sup) if ligacoes(quem, atual, s, fase)}
+        if quem == "dark":  # a sombra passa pelas frestas
+            novas |= {b for a, b in frestas if a == i_atual} | {
+                a for a, b in frestas if b == i_atual
+            }
         for lugar in list(cipos):
             if corpo_toca(atual, zona_do_cipo(lugar)):
                 cipos.remove(lugar)  # cada cipó só precisa ser simulado uma vez
@@ -199,23 +286,30 @@ def alcancaveis(fase: Fase, com_cipos: bool = True) -> set[int]:
     return visitadas
 
 
-def test_toda_superficie_da_floresta_e_alcancavel(floresta):
-    visitadas = alcancaveis(floresta)
-    faltando = [tuple(s) for i, s in enumerate(floresta.superficies) if i not in visitadas]
-    assert not faltando, f"lugares impossíveis de alcançar: {faltando}"
+def alcancados(fase: Fase, quem: str = "os dois") -> list[pygame.Rect]:
+    sup, _ = trechos(fase)
+    return [sup[i] for i in alcancaveis(fase, quem)]
 
 
-def test_da_para_chegar_na_bandeira(floresta):
+@pytest.mark.parametrize("quem", ["angel", "dark"])
+def test_toda_superficie_da_floresta_e_alcancavel(floresta, quem):
+    """A regra do jogo: a fase inteira se vence com QUALQUER um dos dois."""
+    sup, _ = trechos(floresta)
+    visitadas = alcancaveis(floresta, quem)
+    faltando = [tuple(s) for i, s in enumerate(sup) if i not in visitadas]
+    assert not faltando, f"{quem}: lugares impossíveis de alcançar: {faltando}"
+
+
+@pytest.mark.parametrize("quem", ["angel", "dark"])
+def test_da_para_chegar_na_bandeira(floresta, quem):
     altura_max, _ = alcance_do_pulo()
-    visitadas = alcancaveis(floresta)
     perto = [
         s
-        for i, s in enumerate(floresta.superficies)
-        if i in visitadas
-        and vao_horizontal(s, floresta.chegada) == 0
+        for s in alcancados(floresta, quem)
+        if vao_horizontal(s, floresta.chegada) == 0
         and 0 <= s.top - floresta.chegada.bottom <= altura_max
     ]
-    assert perto, "nenhum chão alcançável embaixo da bandeira"
+    assert perto, f"{quem}: nenhum chão alcançável embaixo da bandeira"
 
 
 def test_o_teste_de_alcance_reprova_lugar_impossivel():
@@ -251,9 +345,10 @@ def test_area_de_dano_do_espinho_e_so_a_parte_de_baixo(floresta):
 
 def test_checkpoints_ficam_em_chao_alcancavel(floresta):
     visitadas = alcancaveis(floresta)
+    sup, _ = trechos(floresta)
     for c in floresta.checkpoints:
         x, y = c.pes
-        embaixo = pygame.Rect(x, y, 1, 4).collidelist(floresta.superficies)
+        embaixo = pygame.Rect(x, y, 1, 4).collidelist(sup)
         assert embaixo in visitadas, f"checkpoint em {c.pes} não está num chão alcançável"
 
 
@@ -317,8 +412,7 @@ def test_floresta_tem_100_orbes_e_3_secretos(floresta):
 
 
 def test_toda_orbe_e_todo_secreto_sao_alcancaveis(floresta):
-    sup = floresta.superficies
-    visitadas = [sup[i] for i in alcancaveis(floresta)]
+    visitadas = alcancados(floresta)
     faltando = [tuple(i) for i in itens(floresta) if not any(corpo_toca(s, i) for s in visitadas)]
     assert not faltando, f"itens impossíveis de pegar: {faltando}"
 
@@ -356,7 +450,8 @@ def test_o_teste_de_alcance_dos_itens_reprova_item_alto_demais():
 
 
 def test_floresta_tem_galho_galho_podre_e_2_cipos(floresta):
-    assert len(floresta.galhos) == 1
+    visiveis = [g for g in floresta.galhos if g not in floresta.ocultos]
+    assert len(visiveis) == 1
     assert len(floresta.galhos_podres) == 1 and floresta.galhos_podres[0].imagem is not None
     assert len(floresta.cipos) == 2
 
@@ -364,7 +459,7 @@ def test_floresta_tem_galho_galho_podre_e_2_cipos(floresta):
 def test_galho_de_ensinar_fica_ao_alcance_do_pulo_e_por_cima_do_caminho(floresta):
     """Ensinar: o galho fica em cima de um chão, a um pulo dele, e quem anda embaixo passa."""
     altura_max, _ = alcance_do_pulo()
-    (galho,) = floresta.galhos
+    (galho,) = [g for g in floresta.galhos if g not in floresta.ocultos]
     altura = carregar_config("angel")["altura"]
     embaixo = [
         s for s in floresta.superficies if vao_horizontal(s, galho) == 0 and s.top > galho.top
@@ -377,17 +472,29 @@ def test_galho_de_ensinar_fica_ao_alcance_do_pulo_e_por_cima_do_caminho(floresta
     assert chao.top - altura >= galho.top + galho.height // 2
 
 
-def test_sem_os_cipos_nao_se_chega_na_segunda_metade(floresta):
-    """Testar: o buraco largo só se atravessa com o cipó."""
-    sem = alcancaveis(floresta, com_cipos=False)
-    assert len(sem) < len(floresta.superficies)
-    faltando = [s for i, s in enumerate(floresta.superficies) if i not in sem]
-    assert min(s.left for s in faltando) > floresta.checkpoints[0].rect.right
+def borda(fase: Fase, x: int, top: int, lado: str) -> pygame.Rect:
+    """O trecho de chão que termina (lado="fim") ou começa (lado="inicio") em `x`."""
+    sup, _ = trechos(fase)
+    pos = (lambda s: s.right) if lado == "fim" else (lambda s: s.left)
+    return next(s for s in sup if pos(s) == x and s.top == top)
+
+
+def test_buraco_largo_se_passa_com_o_cipo_ou_com_um_poder(floresta):
+    """Testar: sem poderes, o buraco de 92 a 98 só se passa de cipó.
+    A Angel (pulo + teletransporte) e o Dark (supervelocidade) têm um caminho a mais."""
+    t = 36
+    antes, depois = (
+        borda(floresta, 92 * t, 27 * t, "fim"),
+        borda(floresta, 99 * t, 27 * t, "inicio"),
+    )
+    assert not ligacoes("nenhum", antes, depois, floresta)
+    assert ligacoes("angel", antes, depois, floresta)
+    assert ligacoes("dark", antes, depois, floresta)
 
 
 def test_cada_cipo_se_alcanca_pulando_e_leva_a_um_chao(floresta):
-    sup = floresta.superficies
-    visitadas = [sup[i] for i in alcancaveis(floresta)]
+    sup, _ = trechos(floresta)
+    visitadas = alcancados(floresta)
     chaves = tuple(tuple(r) for r in sup)
     for lugar in floresta.cipos:
         zona = zona_do_cipo(lugar)
@@ -409,11 +516,47 @@ def test_ponta_do_cipo_fica_acima_da_agua_e_do_chao(floresta):
         assert corpo.bottom < floresta.altura - 2 * 36  # a água fica nas 2 últimas linhas
 
 
-def test_sem_o_galho_podre_nao_se_passa_o_vao_do_fim(floresta):
-    """Surpreender: o vão do fim é largo demais para um pulo com a margem.
+def test_vao_do_fim_pede_o_galho_podre_ou_um_poder(floresta):
+    """Surpreender: sem poderes, o vão de 125 a 129 é largo demais para um pulo com a
+    margem; o galho podre é o apoio (e cai se o jogador parar em cima)."""
+    t = 36
+    antes, depois = (
+        borda(floresta, 125 * t, 25 * t, "fim"),
+        borda(floresta, 130 * t, 25 * t, "inicio"),
+    )
+    assert not ligacoes("nenhum", antes, depois, floresta)
+    (podre,) = [g.area for g in floresta.galhos_podres]
+    assert ligacoes("nenhum", antes, podre, floresta) and ligacoes(
+        "nenhum", podre, depois, floresta
+    )
+    assert ligacoes("angel", antes, depois, floresta) and ligacoes("dark", antes, depois, floresta)
 
-    O galho podre no meio é o apoio (e cai se o jogador parar em cima)."""
-    fase = copy.copy(floresta)
-    podre = floresta.galhos_podres[0].area
-    fase.superficies = [s for s in floresta.superficies if s != podre]
-    assert len(alcancaveis(fase)) < len(fase.superficies)
+
+# ---------- poderes de cenário na Floresta (Parte 12) ----------
+
+
+def test_sem_poderes_o_tronco_gigante_fecha_o_caminho(floresta):
+    """Ensinar: logo no começo, um tronco que vai até o céu. Sem poder, não se passa."""
+    sup, _ = trechos(floresta)
+    sem = [sup[i] for i in alcancaveis(floresta, "nenhum")]
+    tronco = next(r for r in floresta.plataformas if r.top == 0 and r.height > 20 * 36)
+    assert all(s.right <= tronco.left for s in sem)
+
+
+def test_o_tronco_tem_uma_fresta_para_a_sombra_e_cabe_no_teletransporte(floresta):
+    sup, frestas = trechos(floresta)
+    tronco = next(r for r in floresta.plataformas if r.top == 0 and r.height > 20 * 36)
+    pares = [(sup[a], sup[b]) for a, b in frestas]
+    assert any(a.right == tronco.left and b.left == tronco.right for a, b in pares)
+    chao = next(s for s in sup if s.right == tronco.left)
+    fresta = chao.top - tronco.bottom  # vão embaixo do tronco
+    assert PODERES["dark"]["poder2"]["altura"] < fresta < ALTURA
+    assert tronco.width + LARGURA <= PODERES["angel"]["poder1"]["distancia"]
+
+
+def test_galho_oculto_fica_invisivel_e_e_de_mao_unica(floresta):
+    """O galho escondido sobre a água do começo: só a inteligência da Angel mostra."""
+    assert floresta.ocultos and floresta.desenho_oculto is not None
+    for r in floresta.ocultos:
+        assert r in floresta.galhos  # de mão única: não bate a cabeça de quem pula embaixo
+        assert floresta.desenho.get_at(r.center)[:3] == (255, 0, 255)  # nada no desenho normal

@@ -33,9 +33,10 @@ TEMPO_MENSAGEM = 2.0  # segundos mostrando "Fase concluída!" ou "Game Over"
 
 def texto_ajuda(personagem) -> str:
     """A linha de ajuda do HUD, com o nome dos ataques de quem está jogando."""
-    nomes = [a["nome"] for a in personagem.ataques]
-    ataques = "   ".join(f"{t}: {n}" for t, n in zip(("J/Z", "K/X"), nomes, strict=False))
-    return f"A/D: andar   W/Espaço: pular e soltar o cipó   {ataques}   Esc: trocar"
+    teclas = ("J/Z", "K/X", "L/Shift", "S/Baixo")
+    nomes = [a["nome"] for a in (*personagem.ataques, *personagem.poderes)]
+    poderes = "   ".join(f"{t}: {n}" for t, n in zip(teclas, nomes, strict=False))
+    return f"A/D: andar   W/Espaço: pular e soltar o cipó   Esc: trocar\n{poderes}"
 
 
 class EstadoFase(Enum):
@@ -101,7 +102,8 @@ class CenaFase(Cena):
     def _colocar_personagem(self, pes: tuple[int, int]) -> None:
         """Põe o personagem com os pés em `pes`, parado, e leva a câmera junto."""
         p = self.personagem
-        p.inicio = (pes[0] - p.rect.width // 2, pes[1] - p.rect.height)
+        # A altura normal (o Dark pode estar como sombra, baixinho, na hora de cair).
+        p.inicio = (pes[0] - p.rect.width // 2, pes[1] - p.cfg["altura"])
         p.reiniciar()
         self.camera.centralizar(p.rect, p.olhando)
 
@@ -267,6 +269,9 @@ class CenaFase(Cena):
         else:
             tela.fill(self.cores["fundo"])
         self.fase.desenhar(tela, self.cores, self.camera)
+        visao = getattr(self.personagem, "visao_ativa", False)  # inteligência da Angel
+        if visao:
+            self.fase.desenhar_ocultos(tela, self.camera, self.tempo)
         for galho in self.galhos_podres:
             galho.desenhar(tela, self.camera)
         for cipo in self.cipos:
@@ -280,6 +285,11 @@ class CenaFase(Cena):
         for golpe in self.golpes:
             golpe.desenhar(tela, self.camera)
         self.fase.desenhar_frente(tela, self.camera)  # água e folhagem (escondem secretos)
+        if visao:  # a inteligência enxerga através da folhagem
+            for secreto in self.secretos:
+                secreto.desenhar(tela, self.camera, self.tempo)
+                if not secreto.coletado:
+                    pygame.draw.rect(tela, (140, 210, 255), self.camera.na_tela(secreto.rect), 2)
         for secreto in self.secretos:
             secreto.desenhar_brilho(tela, self.camera, self.tempo)
         for efeito in self.efeitos:
