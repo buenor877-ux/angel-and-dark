@@ -5,6 +5,7 @@ comportamento em `pensar()`. É a mesma ideia de Angel e Dark herdando de Person
 """
 
 import math
+import random
 
 import pygame
 
@@ -57,6 +58,7 @@ class Inimigo:
         self.voo = None  # [vel_x, vel_y] do arremesso
         self.sugado_para = None  # (x, y) do centro do buraco negro
         self.puxao = None  # (x, y, força 0 a 1): sendo puxado agora (só muda o desenho)
+        self.tostado = False  # acertado pelo raio do Dark (Parte 14)
 
     @property
     def vivo(self) -> bool:
@@ -86,9 +88,21 @@ class Inimigo:
                 self.x += self.voo[0] * dt
                 self.y += self.voo[1] * dt
                 self.rect.topleft = (round(self.x), round(self.y))
+            elif self.tostado:  # tostado no ar (a vespa): cai até o chão
+                self._cair_tostado(dt, solidos)
             return
         self.pensar(dt, solidos, alvo)
         self._mover(dt, solidos)
+
+    def _cair_tostado(self, dt: float, solidos: list[pygame.Rect]) -> None:
+        self.vel_y = min(self.vel_y + self.cfg["gravidade"] * dt, self.cfg["velocidade_queda_max"])
+        self.y += self.vel_y * dt
+        self.rect.y = round(self.y)
+        for chao in solidos:
+            if self.rect.colliderect(chao):
+                self.rect.bottom = chao.top
+                self.y = float(self.rect.y)
+                self.vel_y = 0.0
 
     def pensar(self, dt: float, solidos: list[pygame.Rect], alvo: pygame.Rect) -> None:
         """Decide `vel_x` e `olhando`. Cada inimigo escreve o seu."""
@@ -155,12 +169,13 @@ class Inimigo:
         self.tempo_derrotado = self.cfg["tempo_derrotado"]
         self.vel_x = 0.0
 
-    def levar_golpe(self, dano: int, arremesso=None, sugar_para=None) -> None:
+    def levar_golpe(self, dano: int, arremesso=None, sugar_para=None, tostar=False) -> None:
         """Acertado por um ataque de Angel ou Dark. Os inimigos comuns caem com 1 golpe,
         como no pisão. Quem tem vida (o sub-chefe) desconta o `dano`.
 
         `arremesso` = (vel_x, vel_y): o soco da Angel joga longe.
         `sugar_para` = (x, y): o buraco negro do Dark suga para o centro.
+        `tostar` = True: o raio do Dark deixa tostado (choque, preto, fumaça, cinza).
         """
         self.derrotar()
         if arremesso is not None:
@@ -169,6 +184,10 @@ class Inimigo:
         elif sugar_para is not None:
             self.sugado_para = sugar_para
             self.tempo_derrotado = TEMPO_SUGADO
+        elif tostar:
+            self.tostado = True
+            self.vel_y = 0.0  # se estava voando, começa a cair daqui
+            self.tempo_derrotado = self.cfg["tempo_tostado"]
 
     def machuca(self, rect: pygame.Rect) -> bool:
         return self.vivo and rect.colliderect(self.rect)
@@ -217,6 +236,9 @@ class Inimigo:
             )
             self._desenhar_transformado(tela, centro, p * 540, (1 - p) * 1.6, (1 - p) * 0.5)
             return
+        if self.tostado:
+            self._desenhar_tostado(tela, rect)
+            return
         if self.puxao is not None and not self.derrotado:  # sendo puxado: estica e treme
             cx, cy, forca = self.puxao
             dx, dy = cx - self.rect.centerx, cy - self.rect.centery
@@ -238,6 +260,51 @@ class Inimigo:
         rect = self.forma_desenho(rect)
         pygame.draw.rect(tela, self.cor_atual(), rect)
         self.desenhar_detalhes(tela, rect)
+
+    def _desenhar_tostado(self, tela: pygame.Surface, rect: pygame.Rect) -> None:
+        """Tostado pelo raio: choque roxo, o corpo fica preto e fumegando, e vira cinza.
+
+        p vai de 0 (acabou de levar o raio) a 1 (sumiu):
+        - até 0,3: o choque (o corpo treme e pisca com faíscas roxas);
+        - o corpo escurece até a cor de tostado e a fumaça sobe o tempo todo;
+        - depois de 0,6: desmancha em cinza, de cima para baixo.
+        """
+        p = 1 - self.tempo_derrotado / self.cfg["tempo_tostado"]
+        sorteio = random.Random(int(p * 40))  # mesmo instante = mesmo desenho
+        corpo = self._imagem_corpo()
+        forma = pygame.mask.from_surface(corpo)  # antes de escurecer: onde há corpo
+        escuro = min(1.0, p / 0.3)
+        tom = [round(255 + (c - 255) * escuro) for c in self.cfg["cor_tostado"]]
+        corpo.fill(tom, special_flags=pygame.BLEND_MULT)  # escurece a cor de cada pixel
+        imagem = pygame.Surface(corpo.get_size())
+        imagem.fill(COR_CHAVE)
+        imagem.set_colorkey(COR_CHAVE)
+        forma.to_surface(imagem, setsurface=corpo, unsetcolor=None)
+        sobra = 1.0 if p < 0.6 else max(0.0, 1 - (p - 0.6) / 0.4)  # o que resta do corpo
+        altura = max(1, round(rect.height * sobra))
+        corte = pygame.Rect(0, rect.height - altura, rect.width, altura)
+        tremida = sorteio.randint(-2, 2) if p < 0.3 else 0
+        tela.blit(imagem, (rect.x + tremida, rect.bottom - altura), corte)
+        if p < 0.3:  # faíscas do choque, no roxo do raio
+            for _ in range(3):
+                x = rect.x + sorteio.randint(0, rect.width)
+                y = rect.y + sorteio.randint(0, rect.height)
+                pontos = [(x, y)]
+                for _ in range(3):
+                    x += sorteio.randint(-8, 8)
+                    y += sorteio.randint(-8, 8)
+                    pontos.append((x, y))
+                pygame.draw.lines(tela, (190, 120, 255), False, pontos, 2)
+        if p >= 0.6:  # pilha de cinza no chão
+            cinza = pygame.Rect(0, 0, rect.width + 6, 4)
+            cinza.midbottom = rect.midbottom
+            pygame.draw.ellipse(tela, self.cfg["cor_fumaca"], cinza)
+        for i in range(3):  # fumaça: bolinhas cinza subindo e crescendo
+            subida = (p * 1.4 + i * 0.33) % 1.0
+            raio = round(3 + subida * 6)
+            x = rect.centerx + (i - 1) * 8 + round(math.sin((p + i) * 9) * 3)
+            y = rect.bottom - altura - round(subida * 34)
+            pygame.draw.circle(tela, self.cfg["cor_fumaca"], (x, y), raio)
 
     def forma_desenho(self, rect: pygame.Rect) -> pygame.Rect:
         """Onde e de que tamanho desenhar (tremida, inchaço). O corpo de verdade não muda."""

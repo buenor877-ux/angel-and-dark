@@ -84,6 +84,10 @@ class Angel(Personagem):
 
     def desenhar_corpo(self, tela: pygame.Surface, rect: pygame.Rect) -> None:
         super().desenhar_corpo(tela, rect)
-        if self.visao_ativa:  # olhos acesos em azul-claro enquanto enxerga o escondido
-            olho = rect.right - 12 if self.olhando > 0 else rect.left + 6
-            pygame.draw.rect(tela, COR_ASA_BORDA, (olho, rect.top + 10, 6, 4))
+        if self.visao_ativa:  # auréola acesa (a da ficha) enquanto enxerga o escondido
+            quadro = self.quadro_atual()
+            topo = self.onde_desenhar(quadro, rect).top if quadro else rect.top
+            aureola = pygame.Rect(0, 0, 22, 7)
+            aureola.midbottom = (rect.centerx, topo - 1)
+            pygame.draw.ellipse(tela, COR_ASA_BORDA, aureola.inflate(4, 4), 2)
+            pygame.draw.ellipse(tela, COR_ASA, aureola, 2)

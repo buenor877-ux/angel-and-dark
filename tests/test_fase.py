@@ -540,7 +540,7 @@ def test_vao_do_fim_pede_o_galho_podre_ou_um_poder(floresta):
 
 def moita(fase: Fase) -> pygame.Rect:
     """A moita alta do começo (Parte 13: substituiu o tronco gigante da Parte 12)."""
-    return next(r for r in fase.plataformas if r.left == 15 * 36 and r.bottom == 26 * 36)
+    return next(r for r in fase.plataformas if r.left == 19 * 36 and r.bottom == 24 * 36)
 
 
 def test_sem_poderes_a_moita_fecha_o_caminho(floresta):

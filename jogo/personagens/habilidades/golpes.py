@@ -43,8 +43,9 @@ class Golpe:
     def _acertar(self, inimigo, **efeito) -> bool:
         """Acerta `inimigo` se ele ainda está vivo e não foi acertado por este golpe.
 
-        `efeito` diz como ele cai: arremesso=(vx, vy) (voa longe) ou
-        sugar_para=(x, y) (encolhe girando para dentro do buraco negro).
+        `efeito` diz como ele cai: arremesso=(vx, vy) (voa longe),
+        sugar_para=(x, y) (encolhe girando para dentro do buraco negro) ou
+        tostar=True (o raio deixa tostado).
         """
         if not inimigo.vivo or id(inimigo) in self.atingidos:
             return False
@@ -274,7 +275,7 @@ class RaioNegro(Golpe):
         if self.disparando:
             for inimigo in inimigos:
                 if inimigo.rect.colliderect(self.rect):
-                    self._acertar(inimigo)
+                    self._acertar(inimigo, tostar=True)
         if self.tempo >= cfg["preparo"] + cfg["duracao"]:
             self.ativo = False
 

@@ -25,7 +25,7 @@ class Vespa(Inimigo):
         self.tempo = 0.0  # para bater as asas
 
     def atualizar(self, dt: float, solidos: list[pygame.Rect], alvo: pygame.Rect) -> None:
-        if self.derrotado:  # pisada: cai reto, sem asas, até sumir
+        if self.derrotado and not self.tostado:  # pisada: cai reto, sem asas, até sumir
             self.y += self.cfg["velocidade_queda_derrotada"] * dt
             self.rect.y = round(self.y)
         super().atualizar(dt, solidos, alvo)

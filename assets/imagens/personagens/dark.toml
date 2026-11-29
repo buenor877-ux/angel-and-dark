@@ -1,0 +1,13 @@
+# Gerado por scripts/recortar_sprites.py (de docs/conceitos/dark_sprites_v1.png).
+# Não edite à mão: rode o script de novo. Quadro = [x, y, largura, altura] na folha.
+imagem = "assets/imagens/personagens/dark.png"
+
+[quadros]
+parado = [[0, 0, 34, 54], [36, 0, 35, 54], [73, 0, 34, 54], [109, 0, 34, 54]]
+correndo = [[145, 0, 48, 55], [195, 0, 45, 55], [242, 0, 45, 55], [289, 0, 44, 55], [335, 0, 49, 55], [386, 0, 47, 55]]
+pulo = [[435, 0, 42, 52], [479, 0, 36, 45]]
+ataque1 = [[517, 0, 49, 48], [568, 0, 50, 48], [620, 0, 50, 48]]
+ataque2 = [[672, 0, 51, 49], [725, 0, 57, 49], [784, 0, 55, 49]]
+cipo = [[841, 0, 35, 61]]
+dano = [[878, 0, 44, 60]]
+sombra = [[924, 0, 54, 35], [980, 0, 66, 27]]
