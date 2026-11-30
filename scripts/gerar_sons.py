@@ -47,6 +47,9 @@ def _onda(tipo: str, fase: float, duty: float) -> float:
         return 2 * f - 1
     if tipo == "triangulo":
         return 4 * abs(f - 0.5) - 1
+    if tipo == "flauta":  # seno com um pouco de harmônicos: som de flauta, redondo
+        x = 2 * math.pi * f
+        return 0.8 * math.sin(x) + 0.15 * math.sin(2 * x) + 0.05 * math.sin(3 * x)
     return math.sin(2 * math.pi * f)  # "seno"
 
 
@@ -67,8 +70,10 @@ def efeito(
     """Um som no estilo do sfxr.
 
     f0 → f1: o tom desliza (exponencial) durante o som. `onda` = quadrada, serra,
-    triangulo, seno ou ruido. `queda`: quanto do fim o volume leva para sumir
-    (padrão: o som todo). `vibrato` = (profundidade 0-1, vezes por segundo).
+    triangulo, seno, flauta, cordas ou ruido ("cordas" = duas serras um pouco
+    desafinadas entre si: o "coro" dos teclados de Super Nintendo).
+    `queda`: quanto do fim o volume leva para sumir (padrão: o som todo).
+    `vibrato` = (profundidade 0-1, vezes por segundo).
     `arpejo` = (quando, multiplicador): o tom pula de repente (a "moedinha").
     `suave` de 0 a 1: filtro que tira o chiado (deixa o som mais abafado).
     """
@@ -76,7 +81,7 @@ def efeito(
     n = max(1, round(dur * TAXA))
     queda = dur if queda is None else queda
     sorteio = random.Random(semente)
-    fase, valor_ruido, filtrado = 0.0, 0.0, 0.0
+    fase, fase2, valor_ruido, filtrado = 0.0, 0.0, 0.0, 0.0
     saida = []
     for i in range(n):
         t = i / TAXA
@@ -91,6 +96,9 @@ def efeito(
             if int(fase) != int(antes) or i == 0:  # troca o valor a cada ciclo
                 valor_ruido = sorteio.uniform(-1, 1)
             amostra = valor_ruido
+        elif onda == "cordas":
+            fase2 += freq * 1.007 / TAXA
+            amostra = (_onda("serra", fase, duty) + _onda("serra", fase2, duty)) / 2
         else:
             amostra = _onda(onda, fase, duty)
         if suave:
@@ -267,10 +275,17 @@ def frequencia(nota: str) -> float:
 
 
 def pauta(
-    texto: str, passo: float, onda: str, duty: float, volume: float, soltar: float = 0.6
+    texto: str,
+    passo: float,
+    onda: str,
+    duty: float,
+    volume: float,
+    soltar: float = 0.6,
+    **som,
 ) -> list[float]:
     """Toca uma linha de notas. Cada palavra dura um `passo`:
-    "C5" = nota, "-" = continua a nota de antes, "." = silêncio, "|" = só separa compassos."""
+    "C5" = nota, "-" = continua a nota de antes, "." = silêncio, "|" = só separa compassos.
+    `som` vai direto para `efeito` (ataque, vibrato, suave): é o "jeito" do instrumento."""
     fichas = [f for f in texto.split() if f != "|"]
     saida = []
     i = 0
@@ -288,9 +303,9 @@ def pauta(
                 dur=dur,
                 onda=onda,
                 duty=duty,
-                ataque=0.004,
                 queda=min(dur, passo * soltar + (n - 1) * passo * 0.5),
                 volume=volume,
+                **{"ataque": 0.004, **som},
             )
             saida.extend(nota)
         i += n
@@ -317,7 +332,14 @@ def bateria(texto: str, passo: float, volume: float) -> list[float]:
     return saida[: n * len(fichas)]
 
 
-def acordes(cifras: list[str], oitava: int, passo: float, volume: float) -> list[float]:
+def acordes(
+    cifras: list[str],
+    oitava: int,
+    passo: float,
+    volume: float,
+    onda: str = "quadrada",
+    soltar: float = 0.9,
+) -> list[float]:
     """Arpejo suave dos acordes (o "recheio"): as notas do acorde uma de cada vez, em oitavos."""
     tipos = {"": (0, 4, 7), "m": (0, 3, 7)}
     texto = []
@@ -330,7 +352,7 @@ def acordes(cifras: list[str], oitava: int, passo: float, volume: float) -> list
             semitom = notas[k]
             nome = [n for n, v in NOMES.items() if v == semitom % 12][0]
             texto.append(f"{nome}{semitom // 12 - 1}")
-    return pauta(" ".join(texto), passo, "quadrada", 0.125, volume, soltar=0.9)
+    return pauta(" ".join(texto), passo, onda, 0.125, volume, soltar=soltar)
 
 
 def baixo(cifras: list[str], oitava: int, passo: float, volume: float, padrao: str) -> list[float]:
@@ -340,8 +362,8 @@ def baixo(cifras: list[str], oitava: int, passo: float, volume: float, padrao: s
         raiz = cifra.rstrip("m")
         r = NOMES[raiz] + 12 * (oitava + 1)
         for p in padrao.split():
-            if p == ".":
-                texto.append(".")
+            if p in (".", "-"):  # silêncio, ou a nota de antes continuando
+                texto.append(p)
                 continue
             semitom = {"R": r, "O": r + 12, "Q": r + 7}[p]
             nome = [n for n, v in NOMES.items() if v == semitom % 12][0]
@@ -349,24 +371,66 @@ def baixo(cifras: list[str], oitava: int, passo: float, volume: float, padrao: s
     return pauta(" ".join(texto), passo, "triangulo", 0.5, volume, soltar=0.8)
 
 
+def cordas(cifras: list[str], oitava: int, passo: float, volume: float) -> list[float]:
+    """As 3 notas de cada acorde seguradas o compasso todo, entrando devagar (as "cordas")."""
+    tipos = {"": (0, 4, 7), "m": (0, 3, 7)}
+    vozes = []
+    for voz in range(3):
+        texto = []
+        for cifra in cifras:
+            tipo = "m" if cifra.endswith("m") else ""
+            semitom = NOMES[cifra.rstrip("m")] + 12 * (oitava + 1) + tipos[tipo][voz]
+            nome = [n for n, v in NOMES.items() if v == semitom % 12][0]
+            texto.append(f"{nome}{semitom // 12 - 1} - - - - - - -")
+        vozes.append(
+            pauta(" ".join(texto), passo, "cordas", 0.5, volume, soltar=3, ataque=0.35, suave=0.85)
+        )
+    return mixar(*vozes)
+
+
+def reverb(faixa: list[float], ecos: list[tuple[float, float]]) -> list[float]:
+    """O som "de sala": cópias mais baixas um pouco depois (atraso em segundos, volume)."""
+    n = len(faixa)
+    saida = list(faixa)
+    for atraso, forca in ecos:
+        d = round(atraso * TAXA)
+        for i in range(d, n):
+            saida[i] += faixa[i - d] * forca
+    return saida
+
+
 def normalizar(faixa: list[float], pico: float = 0.9) -> list[float]:
     maior = max(abs(v) for v in faixa) or 1.0
     return [v * pico / maior for v in faixa]
 
 
-# Floresta: alegre, em Dó maior, 112 batidas por minuto. 16 compassos (~34 s), em loop.
-# Cada palavra é uma colcheia (meio tempo); 8 por compasso.
+# Floresta (Parte 17, mais calma e no estilo Super Nintendo): Dó maior, 80 batidas por
+# minuto, 16 compassos (~48 s). Cada palavra é uma colcheia (meio tempo); 8 por compasso.
+# Camadas: flauta com vibrato e eco (a melodia), cordas segurando o acorde, harpa
+# arpejando, baixo suave e só um chiadinho de ritmo. Por cima de tudo, um reverb.
 FLORESTA = {
-    "bpm": 112,
+    "bpm": 80,
     "cifras": "C Am F G  C Am F G  Am F C G  Am F G C".split(),
     "melodia": """
-        E5 . G5 . C6 - B5 A5 | A5 - G5 . E5 . C5 . | F5 . A5 . C6 . A5 F5 | G5 - - - D5 E5 F5 G5 |
-        E5 . G5 . C6 - B5 A5 | A5 - G5 . E5 . C5 . | F5 . A5 . C6 . A5 F5 | D6 - B5 . G5 . . . |
-        C6 . B5 A5 - . E5 . | F5 . G5 A5 - . C6 . | E6 - D6 C6 - . G5 . | B5 . A5 G5 - . D5 . |
-        C6 . B5 A5 - . E5 . | F5 . G5 A5 - . C6 . | D6 - - . B5 . G5 . | C6 - - - . . . . |
+        E5 - - - G5 - E5 - | C5 - - - - - . . | A4 - C5 - F5 - E5 - | D5 - - - - - . . |
+        E5 - - - G5 - C6 - | B5 - A5 - - - . . | A5 - G5 - F5 - E5 - | D5 - - - - - - - |
+        C5 - E5 - A5 - - - | G5 - F5 - - - . . | E5 - G5 - C6 - - - | B5 - A5 - G5 - - - |
+        A5 - G5 - E5 - - - | F5 - E5 - C5 - - - | D5 - - - G5 - - - | C5 - - - - - - - |
     """,
-    "bateria": "k h s h k h s h " * 15 + "k h s h k s s s",
-    "padrao_baixo": "R . R . Q . O .",
+    "bateria": ". . h . . . h . " * 16,
+    "padrao_baixo": "R - - - Q - - -",
+    "melodia_onda": "flauta",
+    "melodia_volume": 0.34,
+    "melodia_soltar": 1.6,
+    "melodia_som": {"ataque": 0.05, "vibrato": (0.006, 5.0)},
+    "eco": (3, 0.3),  # o eco repete a melodia 3 colcheias depois, com 30% do volume
+    "acordes_onda": "seno",  # a harpa
+    "acordes_volume": 0.09,
+    "acordes_soltar": 1.2,
+    "cordas_volume": 0.07,
+    "baixo_volume": 0.28,
+    "bateria_volume": 0.1,
+    "reverb": [(0.09, 0.3), (0.17, 0.22), (0.26, 0.15), (0.38, 0.1), (0.52, 0.06)],
 }
 
 # A luta com a Árvore Anciã: tensa, em Lá menor, 150 batidas por minuto. 8 compassos
@@ -385,19 +449,62 @@ ARVORE = {
 }
 
 
-def musica(partitura: dict, volume_acordes: float = 0.07) -> list[float]:
-    passo = 60 / partitura["bpm"] / 2  # colcheia
-    cifras = partitura["cifras"]
-    melodia = pauta(partitura["melodia"], passo, "quadrada", 0.25, 0.22)
-    linhas = [
-        melodia,
-        baixo(cifras, 2, passo, 0.35, partitura["padrao_baixo"]),
-        acordes(cifras, 4, passo, volume_acordes),
-        bateria(partitura["bateria"], passo, 0.35),
+def musica(partitura: dict) -> list[float]:
+    """Toca a partitura. Os instrumentos têm um padrão (o da luta) e cada música pode
+    trocar: `melodia_onda`, `melodia_volume`, `eco`, `acordes_onda`... (ver FLORESTA)."""
+    cfg = {
+        "melodia_onda": "quadrada",
+        "melodia_volume": 0.22,
+        "melodia_soltar": 0.6,
+        "eco": None,
+        "acordes_onda": "quadrada",
+        "acordes_volume": 0.07,
+        "acordes_soltar": 0.9,
+        "baixo_volume": 0.35,
+        "bateria_volume": 0.35,
+        "melodia_som": {},
+        "cordas_volume": 0.0,
+        "reverb": None,
+        **partitura,
+    }
+    passo = 60 / cfg["bpm"] / 2  # colcheia
+    cifras = cfg["cifras"]
+    melodia = pauta(
+        cfg["melodia"],
+        passo,
+        cfg["melodia_onda"],
+        0.25,
+        cfg["melodia_volume"],
+        soltar=cfg["melodia_soltar"],
+        **cfg["melodia_som"],
+    )
+    linhas = [melodia]
+    inicios = [0.0]
+    if cfg["eco"] is not None:
+        atraso, forca = cfg["eco"]
+        linhas.append([v * forca for v in melodia])
+        inicios.append(atraso * passo)
+    linhas += [
+        baixo(cifras, 2, passo, cfg["baixo_volume"], cfg["padrao_baixo"]),
+        acordes(
+            cifras, 4, passo, cfg["acordes_volume"], cfg["acordes_onda"], cfg["acordes_soltar"]
+        ),
+        bateria(cfg["bateria"], passo, cfg["bateria_volume"]),
     ]
+    inicios += [0.0, 0.0, 0.0]
+    if cfg["cordas_volume"]:
+        linhas.append(cordas(cifras, 3, passo, cfg["cordas_volume"]))
+        inicios.append(0.0)
     tamanho = round(len(cifras) * 8 * passo * TAXA)  # o loop fecha certinho no compasso
-    faixa = mixar(*linhas)[:tamanho]
-    faixa += [0.0] * (tamanho - len(faixa))
+    faixa = mixar(*linhas, inicio=inicios)
+    if cfg["reverb"]:
+        faixa = reverb(faixa + [0.0] * TAXA, cfg["reverb"])  # +1 s para a cauda do reverb
+    # O que passa do fim (o eco, a última nota soando) volta para o começo: assim o
+    # loop emenda sem corte.
+    sobra = faixa[tamanho:]
+    faixa = faixa[:tamanho] + [0.0] * max(0, tamanho - len(faixa))
+    for i, v in enumerate(sobra):
+        faixa[i % tamanho] += v
     return normalizar(faixa, 0.85)
 
 
