@@ -85,11 +85,15 @@ def personagem(classe=Angel, x=600):
     return p
 
 
-def test_vento_empurra_quem_esta_parado():
+def test_parado_no_chao_firma_os_pes_e_no_ar_e_levado():
+    """Parte 23: no chão, o vento só atrapalha quem anda (dá para esperar a rajada
+    numa tábua estreita). No ar, ele leva."""
     v, p = soprando(), personagem()
     x = p.rect.x
     andar(p, v, 0.5)
-    assert p.rect.x - x == pytest.approx(CFG["forca_chao"] * 0.5, abs=8)
+    assert p.rect.x == x
+    andar(p, v, 0.3, pulo_apertado=True, pulo_segurado=True)
+    assert p.rect.x - x > CFG["forca_ar"] * 0.2
 
 
 def test_contra_o_vento_anda_devagar_e_a_favor_rapido():
@@ -191,7 +195,7 @@ def cena_com_vento(monkeypatch, comandos=None):
 
 
 def test_na_cena_o_vento_empurra_volta_ao_perder_vida_e_desenha(monkeypatch):
-    c = cena_com_vento(monkeypatch)
+    c = cena_com_vento(monkeypatch, Comandos(pulo_apertado=True, pulo_segurado=True))
     for _ in range(round((CFG["parado"] + 0.5) * 60)):
         c.atualizar(DT, [])
     assert c.personagem.rect.centerx > 620  # foi levado para a direita

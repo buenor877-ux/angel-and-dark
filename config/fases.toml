@@ -136,3 +136,85 @@ tamanho = 3
 quantidade = 18
 faixa_altura = [0.15, 0.75]
 semente = 2
+
+# ---------------------------------------------------------------------------------
+# Fase 2: Medieval, montanhas e ventos (Parte 23, docs/09). Mais fria e cinza-azulada
+# que a Floresta: céu de montanha, picos com neve, castelos ao longe e neve caindo.
+# ---------------------------------------------------------------------------------
+[02_medieval]
+nome = "Medieval"
+
+[02_medieval.fundo]
+imagem = "assets/cenarios/01_floresta/kenney_fundos.png"
+tamanho_bloco = 24
+cor_nevoa = [214, 224, 236]
+
+[02_medieval.fundo.ceu]
+cor_topo = [118, 150, 196]
+cor_horizonte = [222, 230, 240]
+faixas = 10
+altura = 0.62
+
+[[02_medieval.fundo.camadas]]
+nome = "nuvens"
+tipo = "nuvens"
+fator_x = 0.03
+fator_y = 0.01
+vento = 14                       # nuvens mais rápidas: a fase do vento
+altura = 0.30
+cor = [246, 248, 252]
+escala = 3
+largura = 1440
+quantidade = 6
+semente = 9
+
+[[02_medieval.fundo.camadas]]
+nome = "picos nevados"
+tipo = "blocos"
+blocos = [12, -12, 12, 12, -12]
+parte = "frente"
+escala = 5
+fator_x = 0.05
+fator_y = 0.02
+altura = 0.52
+cor = [190, 204, 226]
+nevoa = 0.45
+
+[[02_medieval.fundo.camadas]]
+nome = "castelos ao longe"
+tipo = "castelo"
+fator_x = 0.14
+fator_y = 0.06
+altura = 0.66
+cor = [104, 118, 150]
+cor_telhado = [120, 72, 96]
+nevoa = 0.48
+escala = 3
+largura = 1440
+altura_faixa = 210
+semente = 4
+
+[[02_medieval.fundo.camadas]]
+nome = "montanha perto"
+tipo = "blocos"
+blocos = [-12, 12, -12, 12]
+parte = "frente"
+escala = 4
+fator_x = 0.26
+fator_y = 0.12
+altura = 0.80
+cor = [120, 134, 160]
+nevoa = 0.30
+
+[[02_medieval.fundo.camadas]]
+nome = "neve caindo"
+tipo = "particulas"
+fator_x = 0.6
+fator_y = 0.2
+cor = [250, 252, 255]
+tamanho = 3
+quantidade = 26
+faixa_altura = [0.0, 1.0]
+subida = -22                     # negativo: cai em vez de subir
+balanco = 18
+semente = 6

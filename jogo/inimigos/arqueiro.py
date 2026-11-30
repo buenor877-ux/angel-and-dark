@@ -64,6 +64,10 @@ class Arqueiro(Inimigo):
             self.estado = EstadoArqueiro.ESPERA
             self.cronometro = self.cfg["tempo_espera"]
 
+    def _mover(self, dt: float, solidos: list[pygame.Rect]) -> None:
+        """Não anda nem cai: fica onde foi posto no Tiled (até em cima de uma tábua de
+        mão única, que os inimigos não pisam)."""
+
     def atirar(self, alvo: pygame.Rect) -> None:
         """Flecha em arco que cai nos pés do jogador (como os frutos da Árvore)."""
         cfg = self.cfg["flecha"]

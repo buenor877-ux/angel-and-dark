@@ -132,6 +132,8 @@ class Personagem:
                 self._pular(dt, comandos)
         self._aplicar_gravidade(dt)
         self.vento_x = vento[0] * self.resistencia_vento
+        if self.no_chao and abs(self.vel_x) < 1:
+            self.vento_x = 0.0  # parado no chão, firma os pés: o vento só atrapalha quem anda
         if vento[1] < 0:  # corrente de ar: sobe nela, devagar e sempre
             self.vel_y = min(self.vel_y, vento[1])
             self.no_chao = False
