@@ -19,6 +19,8 @@ corte_pulo = 0.45                # soltar o botão cedo reduz a subida (0 a 1)
 
 tempo_coiote = 0.10              # ainda pode pular logo depois de sair da borda
 tempo_buffer_pulo = 0.12         # aperto de pulo um pouco antes de tocar o chão ainda vale
+firmeza_vento = 200              # parado no chão, aguenta vento até esta força (Parte 23);
+                                 # a rajada do General do Vento é mais forte e empurra
 
 [angel]
 cor = [245, 245, 255]            # branco provisório

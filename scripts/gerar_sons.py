@@ -459,6 +459,51 @@ ARVORE = {
 }
 
 
+# Fase 2, Medieval (Parte 24): uma marcha leve de aventura, em Sol maior, 96 batidas por
+# minuto, 16 compassos (~40 s). Os mesmos instrumentos "de Super Nintendo" da Floresta,
+# com um baixo marcado e a caixa de marcha.
+MEDIEVAL = {
+    "bpm": 96,
+    "cifras": "G C D G  Em C D G  C D Bm Em  C D G G".split(),
+    "melodia": """
+        G5 - B5 - D6 - B5 - | C6 - B5 A5 G5 - E5 - | F#5 - A5 - D6 - - - | B5 - A5 G5 - - . . |
+        E5 - G5 - B5 - G5 - | A5 - G5 E5 C5 - . . | D5 - F#5 A5 D6 - C6 B5 | G5 - - - - - . . |
+        E6 - D6 C6 - - G5 - | F#5 - G5 A5 - - D5 - | B5 - A5 B5 D6 - B5 - | G5 - F#5 E5 - - . . |
+        C6 - B5 C6 E6 - C6 - | D6 - C6 B5 A5 - F#5 - | G5 - B5 D6 G6 - D6 - | G6 - - - - - . . |
+    """,
+    "bateria": "k . s . k k s . " * 15 + "k . s s s s s s",
+    "padrao_baixo": "R . Q . R . Q .",
+    "melodia_onda": "flauta",
+    "melodia_volume": 0.32,
+    "melodia_soltar": 1.2,
+    "melodia_som": {"ataque": 0.03, "vibrato": (0.006, 5.0)},
+    "eco": (3, 0.25),
+    "acordes_onda": "seno",
+    "acordes_volume": 0.08,
+    "acordes_soltar": 1.0,
+    "cordas_volume": 0.06,
+    "baixo_volume": 0.3,
+    "bateria_volume": 0.2,
+    "reverb": [(0.09, 0.25), (0.17, 0.18), (0.26, 0.12), (0.38, 0.08)],
+}
+
+# A luta com o General do Vento: Ré menor, 144 batidas por minuto, 8 compassos tocados
+# 2 vezes (~27 s). Tensa como a da Árvore, mas com as cordas e um pouco de reverb.
+GENERAL = {
+    "bpm": 144,
+    "cifras": "Dm Dm A# C Dm Dm A A".split() * 2,
+    "melodia": """
+        D5 . D5 F5 . D5 A5 . | C6 . A5 . F5 . E5 . | D5 . F5 . A#5 . A5 . | G5 - E5 . C6 - G5 . |
+        D5 . D5 F5 . D5 A5 . | C6 . D6 . F6 . E6 . | C#6 - A5 E5 - . C#5 . | E5 - - - A4 . C#5 . |
+    """
+    * 2,
+    "bateria": ("k h s h k k s h " * 8) + ("k k s h k k s h " * 7) + "k s s s s s s s",
+    "padrao_baixo": "R R O R R R O R",
+    "cordas_volume": 0.05,
+    "reverb": [(0.07, 0.2), (0.13, 0.12)],
+}
+
+
 def musica(partitura: dict) -> list[float]:
     """Toca a partitura. Os instrumentos têm um padrão (o da luta) e cada música pode
     trocar: `melodia_onda`, `melodia_volume`, `eco`, `acordes_onda`... (ver FLORESTA)."""
@@ -563,8 +608,14 @@ def main() -> int:
             faixa = normalizar(faixa, 0.9)
         salvar_ogg(faixa, SONS / f"{nome}.ogg", 3, ffmpeg)
     print(f"{len(efeitos)} efeitos em {SONS.relative_to(RAIZ)}")
-    for nome, partitura in (("floresta", FLORESTA), ("arvore_ancia", ARVORE)):
-        destino = MUSICAS / "01_floresta" / f"{nome}.ogg"
+    musicas = (
+        ("01_floresta", "floresta", FLORESTA),
+        ("01_floresta", "arvore_ancia", ARVORE),
+        ("02_medieval", "medieval", MEDIEVAL),
+        ("02_medieval", "general_do_vento", GENERAL),
+    )
+    for pasta, nome, partitura in musicas:
+        destino = MUSICAS / pasta / f"{nome}.ogg"
         faixa = musica(partitura)
         salvar_ogg(faixa, destino, 2, ffmpeg)
         kb = destino.stat().st_size // 1024

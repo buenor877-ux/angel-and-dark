@@ -118,9 +118,9 @@ class Raiz:
 class ArvoreAncia:
     nome = "Árvore Anciã"
 
-    def __init__(self, area: pygame.Rect, cfg: dict):
+    def __init__(self, area: pygame.Rect, cfg: dict, arena: pygame.Rect | None = None):
         self.cfg = cfg
-        self.area = pygame.Rect(area)  # o corpo (tronco + copa)
+        self.area = pygame.Rect(area)  # o corpo (tronco + copa); a árvore não usa a arena
         self.rect = self.area.copy()
         self.x = float(self.rect.x)  # os golpes (buraco negro) esperam um x, como nos inimigos
         self.vida_max = cfg["vida"]
