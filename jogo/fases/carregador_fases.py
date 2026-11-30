@@ -32,6 +32,9 @@ Combinado com o mapa:
 - objeto-bloco "secreto": um item secreto (a imagem do bloco é a do jogo);
 - retângulo com o nome do sub-chefe ("arvore_ancia"): o corpo dele; e um
   retângulo "arena": onde a luta acontece (ao entrar, a arena fecha);
+- retângulo "vento" (Parte 21): uma faixa de vento. Propriedades: `direcao`
+  ("direita", "esquerda" ou "cima" para uma corrente de ar), `troca` (muda de lado
+  a cada rajada), `atraso` (segundos) e `oculto` (só a inteligência da Angel mostra);
 - linha "cipo" de 2 pontas: a primeira é onde o cipó está preso (âncora), a
   segunda é a ponta dele quando está parado. O tamanho do cipó é essa distância.
 """
@@ -49,6 +52,7 @@ from jogo.fases.fase import (
     LugarGalhoPodre,
     LugarInimigo,
     LugarSecreto,
+    LugarVento,
 )
 
 TIPOS_INIMIGO = {"javali", "planta", "vespa"}  # nomes de objeto que viram inimigo
@@ -141,6 +145,7 @@ def carregar(nome: str, escala: int) -> Fase:
     secretos = []
     cipos = []
     chefe = arena = None
+    ventos = []
     for o in mapa.get_layer_by_name("objetos"):
         if o.name == "inicio":
             inicio = (round(o.x * escala), round(o.y * escala))
@@ -163,6 +168,17 @@ def carregar(nome: str, escala: int) -> Fase:
             chefe = (o.name, _escalar(o, escala))
         elif o.name == "arena":
             arena = _escalar(o, escala)
+        elif o.name == "vento":
+            props = o.properties
+            ventos.append(
+                LugarVento(
+                    _escalar(o, escala),
+                    props.get("direcao", "direita"),
+                    bool(props.get("troca", False)),
+                    float(props.get("atraso", 0.0)),
+                    bool(props.get("oculto", False)),
+                )
+            )
         elif o.name == "cipo":
             (ax, ay), (px, py) = [(p.x * escala, p.y * escala) for p in o.points[:2]]
             comprimento = ((px - ax) ** 2 + (py - ay) ** 2) ** 0.5
@@ -193,6 +209,7 @@ def carregar(nome: str, escala: int) -> Fase:
         ocultos=juntar_blocos(ocultos, tam),
         desenho_oculto=desenho_oculto,
         chefe=lugar_chefe,
+        ventos=ventos,
         galhos_podres=galhos_podres,
         cipos=cipos,
         desenho=desenho,

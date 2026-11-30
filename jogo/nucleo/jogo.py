@@ -46,13 +46,13 @@ class Jogo:
 
     # ---------- troca de cenas ----------
 
-    def iniciar_fase(self, classe_personagem) -> None:
-        self.cena = CenaFase(self, classe_personagem, self.cfg["mapa"]["fase_inicial"])
+    def iniciar_fase(self, classe_personagem, fase: str | None = None) -> None:
+        self.cena = CenaFase(self, classe_personagem, fase or self.cfg["mapa"]["fase_inicial"])
 
-    def ir_para_escolha(self, ultimo_personagem=None) -> None:
-        """Volta à escolha, já marcando o último personagem usado."""
+    def ir_para_escolha(self, ultimo_personagem=None, fase: str | None = None) -> None:
+        """Volta à escolha, já marcando o último personagem usado (e a fase, se vier)."""
         indice = OPCOES.index(ultimo_personagem) if ultimo_personagem in OPCOES else 0
-        self.cena = CenaEscolha(self, selecionado=indice)
+        self.cena = CenaEscolha(self, selecionado=indice, fase=fase)
 
     def ir_para_titulo(self) -> None:
         self.cena = CenaTitulo(self)

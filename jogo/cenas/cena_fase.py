@@ -21,6 +21,7 @@ import pygame
 from jogo import inimigos
 from jogo.cenario.cipo import Cipo
 from jogo.cenario.galho_podre import GalhoPodre
+from jogo.cenario.vento import Vento
 from jogo.cenas.cena import Cena
 from jogo.coletaveis.efeitos import Aviso, Estalo
 from jogo.coletaveis.itens import Orbe, Secreto, desenhar_orbe
@@ -114,6 +115,10 @@ class CenaFase(Cena):
         self.galhos_podres = [
             GalhoPodre(g.area.copy(), cfg["galho_podre"], g.imagem) for g in self.fase.galhos_podres
         ]
+        self.ventos = [
+            Vento(v.area, v.direcao, cfg["vento"], v.troca, v.atraso, v.oculto)
+            for v in self.fase.ventos
+        ]
 
     # ---------- regras ----------
 
@@ -132,7 +137,7 @@ class CenaFase(Cena):
             self._colocar_personagem(self.fase.ponto_de_volta())
             for inimigo in self.inimigos:  # voltam todos, até os derrotados
                 inimigo.reiniciar()
-            for peca in (*self.cipos, *self.galhos_podres):
+            for peca in (*self.cipos, *self.galhos_podres, *self.ventos):
                 peca.reiniciar()
             self.projeteis.clear()  # recomeça o trecho sem semente no ar
             self.golpes.clear()
@@ -167,9 +172,9 @@ class CenaFase(Cena):
             if antes < TEMPO_MENSAGEM <= self.tempo_mensagem:  # só no quadro em que o tempo acaba
                 if self.estado == EstadoFase.FIM_DE_JOGO:
                     # Game Over: recomeça a mesma fase do início (decisão de 28/11).
-                    self.jogo.iniciar_fase(type(self.personagem))
-                else:
-                    self.jogo.ir_para_escolha(type(self.personagem))
+                    self.jogo.iniciar_fase(type(self.personagem), fase=self.nome_fase)
+                else:  # concluída: a escolha já abre na próxima fase
+                    self.jogo.ir_para_escolha(type(self.personagem), fase=self.proxima_fase)
             som.tocar_todos(self.sons)
             return
 
@@ -177,7 +182,7 @@ class CenaFase(Cena):
         pes_antes = p.rect.bottom  # para saber se ele veio de cima ao encostar num inimigo
         self._cenario(dt)
         galhos = self.fase.galhos + [g.rect for g in self.galhos_podres if g.firme]
-        p.atualizar(dt, ler_comandos(eventos), self.solidos, galhos, self.cipos)
+        p.atualizar(dt, ler_comandos(eventos), self.solidos, galhos, self.cipos, self._vento_em(p))
         if self.fase.ativar_checkpoints(p.rect):
             self.sons.append("cenario/checkpoint")
         self._inimigos(dt, pes_antes)
@@ -215,6 +220,14 @@ class CenaFase(Cena):
             self.sons.extend(peca.sons)
             peca.sons.clear()
         som.tocar_todos(self.sons)
+
+    @property
+    def proxima_fase(self) -> str:
+        """A fase depois desta na lista de config/jogo.toml (ou esta mesma, se for a última)."""
+        fases = self.jogo.cfg["mapa"].get("fases", [self.nome_fase])
+        if self.nome_fase in fases and fases.index(self.nome_fase) + 1 < len(fases):
+            return fases[fases.index(self.nome_fase) + 1]
+        return self.nome_fase
 
     @property
     def resultado(self) -> dict:
@@ -297,9 +310,25 @@ class CenaFase(Cena):
             if p.rect.colliderect(raiz):
                 p.levar_dano(raiz.centerx)
 
+    def _vento_em(self, p) -> tuple[float, float]:
+        """A soma do empurrão de todas as faixas de vento em que o personagem está."""
+        vx = vy = 0.0
+        for vento in self.ventos:
+            ex, ey = vento.empurrao(p.rect, p.no_chao)
+            vx, vy = vx + ex, min(vy, ey)
+        return vx, vy
+
+    def _soprar(self, coisa, dt: float) -> None:
+        """Flechas, sementes e a luz da Angel são levadas pelo vento (Parte 21)."""
+        vx = sum(v.empurrao_projetil(coisa.rect) for v in self.ventos)
+        if vx:
+            coisa.soprar(vx, dt)
+
     def _cenario(self, dt: float) -> None:
         """Cipós soltos balançam com a brisa; galho podre pisado começa a tremer."""
         p = self.personagem
+        for vento in self.ventos:
+            vento.atualizar(dt)
         for cipo in self.cipos:
             if not cipo.segurado:  # o cipó segurado é movido pelo personagem
                 cipo.atualizar(dt)
@@ -340,6 +369,8 @@ class CenaFase(Cena):
         alvos = self.inimigos + ([self.chefe] if self.chefe is not None else [])
         for golpe in self.golpes:
             golpe.atualizar(dt, self.solidos, alvos, self.projeteis)
+            if hasattr(golpe, "soprar"):
+                self._soprar(golpe, dt)
             self.sons.extend(golpe.sons)  # o estrondo do soco, o buraco negro abrindo
             golpe.sons.clear()
         self.golpes = [g for g in self.golpes if g.ativo]
@@ -356,6 +387,7 @@ class CenaFase(Cena):
         p = self.personagem
         for projetil in self.projeteis:
             projetil.atualizar(dt, self.solidos)
+            self._soprar(projetil, dt)
             if projetil.acertou(p.rect):
                 p.levar_dano(projetil.rect.centerx)
         self.projeteis = [pr for pr in self.projeteis if pr.ativo]
@@ -419,6 +451,8 @@ class CenaFase(Cena):
             galho.desenhar(tela, self.camera)
         for cipo in self.cipos:
             cipo.desenhar(tela, self.camera)
+        for vento in self.ventos:
+            vento.desenhar(tela, self.camera, self.tempo, visao)
         self._desenhar_coletaveis(tela)
         for inimigo in self.inimigos:
             inimigo.desenhar(tela, self.camera)

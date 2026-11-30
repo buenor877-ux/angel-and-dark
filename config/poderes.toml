@@ -117,6 +117,7 @@ cor = [140, 210, 255]
 
 [dark.poder1]
 som = "personagens/velocidade"
+resistencia_vento = 0.15         # na supervelocidade, o vento quase não o leva (Parte 21)
 nome = "Velocidade"
 tipo = "supervelocidade"
 custo_por_segundo = 25

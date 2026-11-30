@@ -31,6 +31,22 @@ def _lugar_inimigo(dados: list) -> LugarInimigo:
     return LugarInimigo(dados[0], pygame.Rect(*dados[1:5]), propriedades)
 
 
+@dataclass
+class LugarVento:
+    """Uma faixa de vento (Parte 21): a área, o lado e o ritmo."""
+
+    area: pygame.Rect
+    direcao: str  # direita, esquerda ou cima (corrente de ar)
+    troca: bool = False  # muda de lado a cada rajada
+    atraso: float = 0.0  # segundos até a primeira rajada
+    oculto: bool = False  # só a inteligência da Angel mostra
+
+
+def _lugar_vento(dados: list) -> "LugarVento":
+    """[x, y, largura, altura, direcao, troca?, atraso?, oculto?]."""
+    return LugarVento(pygame.Rect(*dados[:4]), *dados[4:])
+
+
 def _lugar_chefe(dados: list) -> "LugarChefe":
     """["arvore_ancia", [x, y, largura, altura], [arena x, y, largura, altura]]."""
     return LugarChefe(dados[0], pygame.Rect(*dados[1]), pygame.Rect(*dados[2]))
@@ -105,6 +121,7 @@ class Fase:
         ocultos: list[pygame.Rect] | None = None,
         desenho_oculto: pygame.Surface | None = None,
         chefe: LugarChefe | None = None,
+        ventos: list[LugarVento] | None = None,
         desenho: pygame.Surface | None = None,
         desenho_frente: pygame.Surface | None = None,
         nome: str = "",
@@ -121,6 +138,7 @@ class Fase:
         self.ocultos = ocultos or []
         self.desenho_oculto = desenho_oculto
         self.chefe = chefe  # sub-chefe da fase (Parte 13), ou None
+        self.ventos = ventos or []  # faixas de vento (Parte 21)
         # Superfícies = topos onde dá para pisar. Usadas para conferir o alcance.
         if superficies is None:
             superficies = plataformas + self.galhos + [g.area for g in self.galhos_podres]
@@ -161,6 +179,7 @@ class Fase:
             cipos=[LugarCipo(tuple(c[:2]), c[2]) for c in dados.get("cipos", [])],
             ocultos=[pygame.Rect(*o) for o in dados.get("ocultos", [])],
             chefe=_lugar_chefe(dados["chefe"]) if "chefe" in dados else None,
+            ventos=[_lugar_vento(v) for v in dados.get("ventos", [])],
         )
 
     @property
