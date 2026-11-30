@@ -54,6 +54,8 @@ class Golpe:
         if not inimigo.vivo or id(inimigo) in self.atingidos:
             return False
         self.atingidos.add(id(inimigo))
+        if "sugar_para" not in efeito:  # para onde o golpe ia: o escudo usa (Parte 22)
+            efeito["direcao"] = getattr(self, "direcao", None)
         inimigo.levar_golpe(self.dano, **efeito)
         return True
 

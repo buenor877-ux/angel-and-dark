@@ -195,6 +195,16 @@ def _efeitos() -> dict[str, list[float]]:
     e["inimigos/bufar"] = efeito(400, 200, 0.3, "ruido", volume=0.35, suave=0.75, vibrato=(0.3, 14))
     e["inimigos/investida"] = efeito(90, 140, 0.25, "serra", volume=0.3, suave=0.5)
     e["inimigos/cuspe"] = efeito(700, 250, 0.1, "quadrada", 0.25, volume=0.3)
+    # Fase 2, Medieval (Parte 22).
+    e["inimigos/espada"] = efeito(500, 900, 0.18, "serra", volume=0.25, suave=0.4)
+    e["inimigos/escudo"] = mixar(
+        efeito(1800, 1500, 0.2, "quadrada", 0.5, volume=0.25, vibrato=(0.02, 40)),
+        efeito(2600, 2400, 0.25, "triangulo", volume=0.25),
+    )
+    e["inimigos/arco"] = efeito(150, 260, 0.35, "serra", volume=0.2, suave=0.7)
+    e["inimigos/flecha"] = efeito(1400, 600, 0.12, "ruido", volume=0.3, suave=0.3)
+    e["inimigos/gargula"] = efeito(90, 140, 0.4, "serra", vibrato=(0.1, 9), volume=0.35, suave=0.5)
+    e["inimigos/mergulho"] = efeito(900, 300, 0.4, "ruido", volume=0.3, suave=0.6)
     # A Árvore Anciã.
     e["inimigos/raiz_aviso"] = efeito(60, 50, 0.7, "ruido", volume=0.5, suave=0.92, ataque=0.15)
     e["inimigos/raiz_sai"] = mixar(

@@ -174,13 +174,16 @@ class Inimigo:
         self.tempo_derrotado = self.cfg["tempo_derrotado"]
         self.vel_x = 0.0
 
-    def levar_golpe(self, dano: int, arremesso=None, sugar_para=None, tostar=False) -> None:
+    def levar_golpe(
+        self, dano: int, arremesso=None, sugar_para=None, tostar=False, direcao=None
+    ) -> None:
         """Acertado por um ataque de Angel ou Dark. Os inimigos comuns caem com 1 golpe,
         como no pisão. Quem tem vida (o sub-chefe) desconta o `dano`.
 
         `arremesso` = (vel_x, vel_y): o soco da Angel joga longe.
         `sugar_para` = (x, y): o buraco negro do Dark suga para o centro.
         `tostar` = True: o raio do Dark deixa tostado (choque, preto, fumaça, cinza).
+        `direcao` = para onde o golpe ia (1 ou -1): o escudo do cavaleiro usa (Parte 22).
         """
         self.derrotar()
         som = "inimigos/pisao"  # a luz da Angel: cai como no pisão
