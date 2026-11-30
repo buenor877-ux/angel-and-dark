@@ -26,6 +26,9 @@ class JogoFalso:
     def sair(self):
         self.pedidos.append(("sair", None))
 
+    def ir_para_titulo(self):
+        self.pedidos.append(("titulo", None))
+
 
 def tecla(key):
     return pygame.event.Event(pygame.KEYDOWN, key=key)
@@ -49,10 +52,11 @@ def test_enter_inicia_a_fase_com_o_escolhido():
     assert jogo.pedidos == [("fase", Dark)]
 
 
-def test_esc_na_escolha_pede_para_sair():
+def test_esc_na_escolha_volta_para_o_titulo():
+    """Parte 18: a escolha não é mais a primeira tela; Esc volta ao título."""
     jogo = JogoFalso()
     CenaEscolha(jogo).atualizar(0, [tecla(pygame.K_ESCAPE)])
-    assert jogo.pedidos == [("sair", None)]
+    assert jogo.pedidos == [("titulo", None)]
 
 
 def test_esc_na_fase_volta_para_a_escolha():
@@ -97,3 +101,47 @@ def test_personagem_comeca_de_pe_no_inicio_da_fase():
 def test_escolha_desenha_sem_erro():
     tela = pygame.Surface((960, 540))
     CenaEscolha(JogoFalso()).desenhar(tela)
+
+
+# ---------- Parte 18: título e escolha com os sprites ----------
+
+
+def test_titulo_enter_vai_para_a_escolha_e_esc_sai():
+    from jogo.cenas.cena_titulo import CenaTitulo
+
+    jogo = JogoFalso()
+    CenaTitulo(jogo).atualizar(0, [tecla(pygame.K_RETURN)])
+    assert jogo.pedidos == [("escolha", None)]
+    jogo = JogoFalso()
+    CenaTitulo(jogo).atualizar(0, [tecla(pygame.K_ESCAPE)])
+    assert jogo.pedidos == [("sair", None)]
+
+
+def test_titulo_e_escolha_desenham_com_os_sprites_andando():
+    from jogo.cenas.cena_titulo import CenaTitulo
+
+    tela = pygame.Surface((960, 540))
+    for cena in (CenaTitulo(JogoFalso()), CenaEscolha(JogoFalso())):
+        x0 = cena.fundo.camera.x
+        for _ in range(30):
+            cena.atualizar(1 / 60, [])
+            cena.desenhar(tela)
+        assert cena.fundo.camera.x > x0  # o fundo anda sozinho
+
+
+def test_na_escolha_o_escolhido_corre_e_o_outro_respira():
+    cena = CenaEscolha(JogoFalso())
+    angel, dark = cena.vitrines
+    assert angel.quadro("correndo", 0.0) is not None
+    assert (
+        angel.quadro("correndo", 0.0).get_height()
+        == 3 * angel.folha.quadro("correndo", 0).get_height()
+    )
+    assert dark.quadro("parado", 0.0, -1) is dark.quadro("parado", 0.01, -1)  # guardado
+
+
+def test_o_jogo_abre_no_titulo():
+    from jogo.cenas.cena_titulo import CenaTitulo
+    from jogo.nucleo.jogo import Jogo
+
+    assert isinstance(Jogo().cena, CenaTitulo)

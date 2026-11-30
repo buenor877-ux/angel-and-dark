@@ -1,24 +1,31 @@
-"""Tela de escolha de personagem: Angel ou Dark."""
+"""Tela de escolha de personagem: Angel ou Dark (Parte 18: com os sprites).
 
-import sys
+Cada um num cartão: o sprite grande (o escolhido corre, o outro respira), o nome,
+uma frase sobre ele e os 4 poderes com as teclas. Esc volta para o título.
+"""
 
 import pygame
 
 from jogo.cenas.cena import Cena
+from jogo.cenas.cena_titulo import COR_ANGEL, COR_DARK, texto_com_contorno
+from jogo.cenas.vitrine import FundoAndando, Vitrine
+from jogo.nucleo import config
 from jogo.nucleo.som import som
 from jogo.personagens.angel import Angel
 from jogo.personagens.dark import Dark
+from jogo.personagens.habilidades.efeitos import brilho
 
 OPCOES = [Angel, Dark]
+CORES = {Angel: COR_ANGEL, Dark: COR_DARK}
 
-# No navegador não existe "fechar o programa", então a dica do Esc some.
-AJUDA = "Setas/A D: escolher   Enter/Espaço: jogar"
-if sys.platform != "emscripten":
-    AJUDA += "   Esc: sair"
+AJUDA = "Setas/A D: escolher   Enter/Espaço: jogar   Esc: voltar"
+TECLAS_PODERES = ("J/Z", "K/X", "L/Shift", "S/Baixo")
 
 TECLAS_ESQUERDA = (pygame.K_LEFT, pygame.K_a)
 TECLAS_DIREITA = (pygame.K_RIGHT, pygame.K_d)
 TECLAS_CONFIRMAR = (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE)
+
+LARGURA_CARTAO, ALTURA_CARTAO = 380, 410
 
 
 class CenaEscolha(Cena):
@@ -26,9 +33,19 @@ class CenaEscolha(Cena):
         super().__init__(jogo)
         self.selecionado = selecionado
         self.cores = {k: tuple(v) for k, v in jogo.cfg["cores"].items()}
+        self.fundo = FundoAndando(jogo)
+        self.vitrines = [Vitrine(classe) for classe in OPCOES]
+        self.amostras = [v.amostra for v in self.vitrines]
         self.fonte_titulo = pygame.font.Font(None, 48)
-        self.fonte = pygame.font.Font(None, 28)
-        self.amostras = [classe.criar((0, 0)) for classe in OPCOES]  # só para nome e cor
+        self.fonte_nome = pygame.font.Font(None, 44)
+        self.fonte = pygame.font.Font(None, 24)
+        cfg = config.carregar("personagens")
+        self.descricoes = [cfg[classe.chave].get("descricao", "") for classe in OPCOES]
+        self.titulo = texto_com_contorno(
+            self.fonte_titulo, "Escolha seu personagem", (255, 255, 255)
+        )
+        self.ajuda = texto_com_contorno(self.fonte, AJUDA, (220, 220, 230), borda=2)
+        self.tempo = 0.0
         som.musica(jogo.cfg["mapa"]["fase_inicial"])  # a música da Floresta já no menu
 
     @property
@@ -36,6 +53,8 @@ class CenaEscolha(Cena):
         return OPCOES[self.selecionado]
 
     def atualizar(self, dt: float, eventos: list[pygame.event.Event]) -> None:
+        self.tempo += dt
+        self.fundo.atualizar(dt)
         for e in eventos:
             if e.type != pygame.KEYDOWN:
                 continue
@@ -50,30 +69,49 @@ class CenaEscolha(Cena):
                 self.jogo.iniciar_fase(self.personagem_escolhido)
                 return
             elif e.key == pygame.K_ESCAPE:
-                self.jogo.sair()
+                self.jogo.ir_para_titulo()
                 return
 
+    # ---------- desenho ----------
+
     def desenhar(self, tela: pygame.Surface) -> None:
-        tela.fill(self.cores["fundo"])
+        self.fundo.desenhar(tela)
         largura, altura = tela.get_size()
-        self._texto(tela, self.fonte_titulo, "Escolha seu personagem", (largura // 2, 90))
+        tela.blit(self.titulo, self.titulo.get_rect(center=(largura // 2, 46)))
+        for i in range(len(OPCOES)):
+            centro_x = largura // 2 + (i * 2 - 1) * (LARGURA_CARTAO // 2 + 20)
+            self._desenhar_cartao(tela, i, centro_x)
+        tela.blit(self.ajuda, self.ajuda.get_rect(center=(largura // 2, altura - 24)))
 
-        for i, pers in enumerate(self.amostras):
-            centro_x = largura // 2 + (i * 2 - 1) * 160  # um à esquerda, outro à direita
-            quadro = pygame.Rect(0, 0, 64, 96)
-            quadro.center = (centro_x, altura // 2)
-            pygame.draw.rect(tela, pers.cor, quadro)
-            if i == self.selecionado:
-                pygame.draw.rect(tela, self.cores["destaque"], quadro.inflate(24, 24), width=4)
-            self._texto(tela, self.fonte, pers.nome, (centro_x, quadro.bottom + 36))
+    def _desenhar_cartao(self, tela: pygame.Surface, i: int, centro_x: int) -> None:
+        escolhido = i == self.selecionado
+        classe = OPCOES[i]
+        cor = CORES[classe]
+        cartao = pygame.Rect(0, 0, LARGURA_CARTAO, ALTURA_CARTAO)
+        cartao.midtop = (centro_x, 80)
+        pygame.draw.rect(tela, (20, 16, 30), cartao)
+        borda = self.cores["destaque"] if escolhido else (70, 66, 86)
+        pygame.draw.rect(tela, borda, cartao, width=4 if escolhido else 2)
 
-        self._texto(
-            tela,
-            self.fonte,
-            AJUDA,
-            (largura // 2, altura - 50),
-        )
+        # O personagem: o escolhido corre (com a luz dele atrás); o outro respira.
+        pes = (cartao.centerx, cartao.top + 200)
+        if escolhido:
+            brilho(tela, (pes[0], pes[1] - 80), 110, cor, 0.5)
+        anim = "correndo" if escolhido else "parado"
+        olhando = 1 if i == 0 else -1  # os dois olham para o meio
+        self.vitrines[i].desenhar(tela, pes, anim, self.tempo, olhando)
 
-    def _texto(self, tela, fonte, texto, centro) -> None:
-        imagem = fonte.render(texto, True, self.cores["texto"])
-        tela.blit(imagem, imagem.get_rect(center=centro))
+        nome = self.fonte_nome.render(self.amostras[i].nome, True, cor)
+        tela.blit(nome, nome.get_rect(center=(cartao.centerx, cartao.top + 228)))
+        frase = self.fonte.render(self.descricoes[i], True, (210, 210, 220))
+        tela.blit(frase, frase.get_rect(center=(cartao.centerx, cartao.top + 260)))
+
+        # Os 4 poderes, com a tecla de cada um.
+        p = self.amostras[i]
+        nomes = [cfg["nome"] for cfg in (*p.ataques, *p.poderes)]
+        for k, (tecla, nome_poder) in enumerate(zip(TECLAS_PODERES, nomes, strict=False)):
+            y = cartao.top + 292 + k * 26
+            tecla_img = self.fonte.render(tecla, True, cor if escolhido else (150, 146, 166))
+            tela.blit(tecla_img, tecla_img.get_rect(midright=(cartao.centerx - 10, y)))
+            nome_img = self.fonte.render(nome_poder, True, (235, 235, 240))
+            tela.blit(nome_img, nome_img.get_rect(midleft=(cartao.centerx + 4, y)))

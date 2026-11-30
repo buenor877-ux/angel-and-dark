@@ -22,9 +22,11 @@ tempo_buffer_pulo = 0.12         # aperto de pulo um pouco antes de tocar o chã
 
 [angel]
 cor = [245, 245, 255]            # branco provisório
+descricao = "Luz, agilidade e inteligência"   # aparece na tela de escolha (Parte 18)
 
 [dark]
 cor = [140, 70, 210]             # roxo provisório (preto sumiria no fundo escuro)
+descricao = "Escuridão, velocidade e impacto"
 
 # Animação dos sprites (Parte 14). As folhas vêm de scripts/recortar_sprites.py.
 [animacao]
