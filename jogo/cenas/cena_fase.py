@@ -81,7 +81,7 @@ class CenaFase(Cena):
         self._criar_coletaveis()
         self._criar_cenario()
         lugar = self.fase.chefe
-        self.chefe = chefes.criar(lugar.tipo, lugar.area) if lugar else None
+        self.chefe = chefes.criar(lugar.tipo, lugar.area, lugar.arena) if lugar else None
         self.hud = Hud(jogo.cfg["hud"], self.cores, self.imagem_orbe)
 
         self.estado = EstadoFase.JOGANDO
@@ -316,7 +316,19 @@ class CenaFase(Cena):
         for vento in self.ventos:
             ex, ey = vento.empurrao(p.rect, p.no_chao)
             vx, vy = vx + ex, min(vy, ey)
+        if self.chefe is not None and hasattr(self.chefe, "empurrao"):  # o General (Parte 24)
+            ex, _ = self.chefe.empurrao(p.rect, p.no_chao)
+            if ex and not self._abrigado(p.rect, ex):
+                vx += ex
         return vx, vy
+
+    def _abrigado(self, corpo: pygame.Rect, vento_x: float) -> bool:
+        """Atrás de um bloco (um degrau da arena), a rajada do chefe não pega."""
+        largura = 72
+        x = corpo.left - largura if vento_x > 0 else corpo.right
+        return (
+            pygame.Rect(x, corpo.top + 4, largura, corpo.height - 8).collidelist(self.solidos) != -1
+        )
 
     def _soprar(self, coisa, dt: float) -> None:
         """Flechas, sementes e a luz da Angel são levadas pelo vento (Parte 21)."""
@@ -494,9 +506,10 @@ class CenaFase(Cena):
             chefe=self.chefe if self.chefe is not None and not self._chefe_quieto else None,
         )
         if self.chefe is not None and self.chefe.estado == EstadoChefe.PURIFICANDO:
-            texto = self.fonte_resumo.render(
-                f"A {self.chefe.nome} foi purificada!", True, (255, 246, 196), self.cores["caixa"]
+            mensagem = getattr(
+                self.chefe, "mensagem_purificacao", f"A {self.chefe.nome} foi purificada!"
             )
+            texto = self.fonte_resumo.render(mensagem, True, (255, 246, 196), self.cores["caixa"])
             tela.blit(texto, texto.get_rect(center=(tela.get_width() // 2, 175)))
 
         mensagens = {EstadoFase.CONCLUIDA: "Fase concluída!", EstadoFase.FIM_DE_JOGO: "Game Over"}

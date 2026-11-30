@@ -40,3 +40,41 @@ largura = 20
 altura = 20
 alcance = 2000
 cor = [200, 60, 90]
+
+# ---------------------------------------------------------------------------------
+# General do Vento: o sub-chefe da Fase 2, Medieval (Parte 24, docs/09).
+# Onde ele fica e a arena são desenhados no Tiled ("general_do_vento" e "arena").
+# ---------------------------------------------------------------------------------
+[general_do_vento]
+nome = "General do Vento"
+vida = 24                        # um pouco mais que a Árvore (20): é a 2ª fase
+tempo_invulneravel = 0.25
+pausa = [1.1, 0.7]               # descanso entre os ataques (etapa 1, etapa 2)
+tempo_purificacao = 2.5
+alcance_lanca = 50
+# A ordem dos ataques em cada etapa (o pulo só entra na 2ª).
+ciclo = [["investida", "rajada"], ["investida", "pulo", "rajada", "pulo"]]
+cor_armadura = [104, 96, 126]    # cinza com roxo: a corrupção
+cor_armadura_purificada = [196, 204, 220]   # prata
+cor_capa = [96, 40, 120]
+cor_capa_purificada = [60, 110, 190]        # azul
+cor_olho = [255, 70, 60]
+cor_aviso = [200, 70, 60]
+cor_lanca = [150, 120, 90]
+
+[general_do_vento.investida]
+aviso = [0.8, 0.55]              # recua e brilha antes de correr
+velocidade = 520                 # mais rápido que o jogador: a saída é um degrau ou o pulo
+
+[general_do_vento.rajada]
+aviso = [0.9, 0.6]               # gira a lança antes de soprar
+duracao = [2.0, 2.8]             # na etapa 2 dura mais e troca de lado
+forca = 300                      # mais que a firmeza do jogador (200): empurra até parado
+
+[general_do_vento.pulo]
+aviso = [0.8, 0.6]               # o chão racha onde ele vai cair
+tempo_no_ar = 0.7
+altura = 220
+largura_onda = 150
+tempo_onda = 0.3
+tremor = 6
