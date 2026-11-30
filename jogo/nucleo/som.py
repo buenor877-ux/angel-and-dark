@@ -27,6 +27,9 @@ class Tocador:
     def __init__(self):
         self.cfg = config.carregar("som")
         self.ligado = True  # o M desliga
+        # Os volumes de agora (começam os da config; a pausa muda, Parte 19).
+        self.volume_musica = self.cfg["volume_musica"]
+        self.volume_efeitos = self.cfg["volume_efeitos"]
         self.musica_atual: str | None = None
         self._sons: dict[str, pygame.mixer.Sound | None] = {}
         self.tocados: list[str] = []  # os últimos efeitos pedidos (os testes olham aqui)
@@ -57,10 +60,23 @@ class Tocador:
             som = None
             if self.disponivel and caminho.exists():
                 som = pygame.mixer.Sound(str(caminho))
-                volume = self.cfg["volumes"].get(nome.split("/")[-1], 1.0)
-                som.set_volume(self.cfg["volume_efeitos"] * volume)
+                som.set_volume(self._volume_do_efeito(nome))
             self._sons[nome] = som
         return self._sons[nome]
+
+    def _volume_do_efeito(self, nome: str) -> float:
+        return self.volume_efeitos * self.cfg["volumes"].get(nome.split("/")[-1], 1.0)
+
+    def definir_volumes(self, musica: float, efeitos: float) -> None:
+        """Muda os volumes (de 0 a 1), já valendo para o que está tocando."""
+        self.volume_musica = round(min(1.0, max(0.0, musica)), 2)
+        self.volume_efeitos = round(min(1.0, max(0.0, efeitos)), 2)
+        if not self.disponivel:
+            return
+        for nome, efeito in self._sons.items():
+            if efeito is not None:
+                efeito.set_volume(self._volume_do_efeito(nome))
+        pygame.mixer.music.set_volume(self.volume_musica if self.ligado else 0)
 
     def tocar(self, nome: str) -> None:
         """Toca o efeito `nome` (ex.: "personagens/pulo")."""
@@ -93,14 +109,14 @@ class Tocador:
         if not caminho.exists():
             return
         pygame.mixer.music.load(str(caminho))
-        pygame.mixer.music.set_volume(self.cfg["volume_musica"] if self.ligado else 0)
+        pygame.mixer.music.set_volume(self.volume_musica if self.ligado else 0)
         pygame.mixer.music.play(-1, fade_ms=self.cfg["fade_ms"])
 
     def alternar(self) -> None:
         """Liga ou desliga todo o som (a tecla M)."""
         self.ligado = not self.ligado
         if self.disponivel:
-            pygame.mixer.music.set_volume(self.cfg["volume_musica"] if self.ligado else 0)
+            pygame.mixer.music.set_volume(self.volume_musica if self.ligado else 0)
             if not self.ligado:
                 pygame.mixer.stop()  # corta os efeitos que estão tocando
 

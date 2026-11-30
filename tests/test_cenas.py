@@ -59,11 +59,15 @@ def test_esc_na_escolha_volta_para_o_titulo():
     assert jogo.pedidos == [("titulo", None)]
 
 
-def test_esc_na_fase_volta_para_a_escolha():
+def test_esc_na_fase_pausa_e_trocar_volta_para_a_escolha():
+    """Parte 19: Esc abre a pausa (antes voltava direto); lá dá para trocar de personagem."""
     jogo = JogoFalso()
     cena = CenaFase(jogo, Dark, "01_floresta")
     assert cena.personagem.nome == "Dark"
     cena.atualizar(1 / 60, [tecla(pygame.K_ESCAPE)])
+    assert cena.pausa is not None and jogo.pedidos == []
+    baixo = [tecla(pygame.K_DOWN)] * 3
+    cena.atualizar(1 / 60, [*baixo, tecla(pygame.K_RETURN)])  # "Trocar de personagem"
     assert jogo.pedidos == [("escolha", Dark)]
 
 

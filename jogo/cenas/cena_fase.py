@@ -31,11 +31,13 @@ from jogo.fases.fundo import Fundo
 from jogo.inimigos import chefes
 from jogo.inimigos.chefes import EstadoChefe
 from jogo.interface.hud import Hud
+from jogo.interface.pausa import MenuPausa, Pedido
 from jogo.nucleo import config
 from jogo.nucleo.controles import ler_comandos
 from jogo.nucleo.som import som
 
 TEMPO_MENSAGEM = 2.0  # segundos mostrando "Fase concluída!" ou "Game Over"
+TECLAS_PAUSA = (pygame.K_ESCAPE, pygame.K_p, pygame.K_RETURN, pygame.K_KP_ENTER)
 
 
 def texto_ajuda(personagem) -> str:
@@ -43,7 +45,7 @@ def texto_ajuda(personagem) -> str:
     teclas = ("J/Z", "K/X", "L/Shift", "S/Baixo")
     nomes = [a["nome"] for a in (*personagem.ataques, *personagem.poderes)]
     poderes = "   ".join(f"{t}: {n}" for t, n in zip(teclas, nomes, strict=False))
-    return f"A/D: andar   W/Espaço: pular e soltar o cipó   Esc: trocar   M: som\n{poderes}"
+    return f"A/D: andar   W/Espaço: pular e soltar o cipó   Esc/P: pausa   M: som\n{poderes}"
 
 
 class EstadoFase(Enum):
@@ -87,6 +89,7 @@ class CenaFase(Cena):
         self.tempo = 0.0  # relógio da cena: balanço das orbes e brilho dos secretos
         self.nome_fase = nome_fase
         self.sons: list[str] = []  # os sons da própria cena (orbe, checkpoint...)
+        self.pausa: MenuPausa | None = None  # aberto = o jogo está parado (Parte 19)
         som.musica(nome_fase)
 
     def _criar_coletaveis(self) -> None:
@@ -138,8 +141,13 @@ class CenaFase(Cena):
             self.sons.append("interface/fim_de_jogo")
 
     def atualizar(self, dt: float, eventos: list[pygame.event.Event]) -> None:
-        if any(e.type == pygame.KEYDOWN and e.key == pygame.K_ESCAPE for e in eventos):
-            self.jogo.ir_para_escolha(type(self.personagem))
+        if self.pausa is not None:
+            self._na_pausa(eventos)
+            return
+        apertou_pausa = any(e.type == pygame.KEYDOWN and e.key in TECLAS_PAUSA for e in eventos)
+        if apertou_pausa and self.estado == EstadoFase.JOGANDO:
+            self.pausa = MenuPausa(self.cores)
+            som.tocar("interface/confirmar")
             return
 
         self.tempo += dt
@@ -202,6 +210,16 @@ class CenaFase(Cena):
             self.sons.extend(peca.sons)
             peca.sons.clear()
         som.tocar_todos(self.sons)
+
+    def _na_pausa(self, eventos: list[pygame.event.Event]) -> None:
+        """Com a pausa aberta, nada da fase se mexe: só o menu responde."""
+        pedido = self.pausa.atualizar(eventos)
+        if pedido == Pedido.CONTINUAR:
+            self.pausa = None
+        elif pedido == Pedido.TROCAR:
+            self.jogo.ir_para_escolha(type(self.personagem))
+        elif pedido == Pedido.TITULO:
+            self.jogo.ir_para_titulo()
 
     # ---------- sub-chefe (Parte 13) ----------
 
@@ -398,6 +416,11 @@ class CenaFase(Cena):
 
     def _desenhar_interface(self, tela: pygame.Surface) -> None:
         # O HUD fica fixo na tela: não usa a câmera (e não treme).
+        self._desenhar_hud(tela)
+        if self.pausa is not None:
+            self.pausa.desenhar(tela)
+
+    def _desenhar_hud(self, tela: pygame.Surface) -> None:
         p = self.personagem
         self.hud.desenhar(
             tela,
