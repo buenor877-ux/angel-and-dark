@@ -84,9 +84,17 @@ O código da fase eu faço. **A arte precisa vir de você**, como nas Partes 14 
 > Sem efeitos e sem vento desenhado.
 
 ### 6.3 O cenário (a decidir)
-O cenário da Floresta é do pacote gratuito da **Kenney** (CC0). O mesmo pacote tem blocos de pedra e de tijolo que servem para um castelo. Há duas opções:
-- **Kenney:** eu monto o castelo com esses blocos. É rápido e combina com a Floresta, que usa o mesmo pacote.
-- **ChatGPT:** você gera um conjunto de blocos de castelo. Fica mais no estilo dos sprites novos, mas blocos de IA costumam sair desalinhados e dão mais trabalho para encaixar.
+O cenário da Floresta é do pacote gratuito **Pixel Platformer**, da Kenney (CC0).
+- **O que esse pacote já tem e serve:** chão com **neve**, que dá a montanha, e **bandeiras vermelhas**, que dão o aviso do vento.
+- **O que ele não tem:** blocos de **pedra ou de castelo**. Conferi a folha.
+
+Há duas opções para as paredes do castelo:
+- **Outro pacote gratuito (CC0) da Kenney, com pedra:**
+  - combina com a Floresta, porque segue o mesmo estilo;
+  - baixar um arquivo de fora precisa da sua autorização: eu procuro, te mostro o nome, o tamanho e a licença, e só baixo depois do seu "ok".
+- **ChatGPT:**
+  - você gera um conjunto de blocos de castelo, mais no estilo dos sprites novos;
+  - blocos feitos por IA costumam sair desalinhados e dão mais trabalho para encaixar.
 
 ## 7. O que preciso que você decida
 1. **A mecânica do vento** como está acima, ou com mudanças?
