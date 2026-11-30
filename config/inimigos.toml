@@ -72,3 +72,57 @@ cor_asa = [220, 235, 245]
 velocidade_x = 55                # devagar na horizontal: ~3 s para cruzar o território
 velocidade_y = 120               # sobe e desce bem mais rápido do que anda: 3 "dobras" por travessia
 velocidade_queda_derrotada = 300 # pisada, cai reto até sumir
+
+# ---------------------------------------------------------------------------------
+# Fase 2, Medieval (Parte 22, docs/09). Desenhados por código até a arte chegar.
+# ---------------------------------------------------------------------------------
+
+# Cavaleiro com escudo: de frente, o golpe não pega. Pelas costas, depois do golpe
+# (escudo abaixado) ou com um pisão.
+[cavaleiro]
+largura = 34
+altura = 46
+cor = [150, 154, 166]            # armadura cinza
+cor_aviso = [200, 70, 60]
+cor_escudo = [170, 120, 60]
+cor_espada = [220, 224, 232]
+velocidade = 50                  # patrulha devagar
+distancia_ataque = 110           # o jogador a esta distância na frente: ele golpeia
+alcance_espada = 46
+tempo_aviso = 0.6                # levanta a espada (o aviso)
+tempo_golpe = 0.25               # a espada na frente (machuca)
+tempo_aberto = 0.9               # depois do golpe, escudo abaixado: a chance de acertar
+tempo_brilho_escudo = 0.2
+
+# Arqueiro: parado no alto, flechas em arco com aviso (puxa o arco brilhando).
+[arqueiro]
+largura = 30
+altura = 44
+cor = [86, 120, 70]
+cor_aviso = [230, 200, 90]       # brilha dourado puxando o arco
+cor_capuz = [50, 84, 44]
+cor_arco = [130, 90, 50]
+tempo_espera = 1.8
+tempo_aviso = 0.6
+distancia_ativacao = 520         # só atira com o jogador por perto (como a planta)
+altura_ativacao = 360
+
+[arqueiro.flecha]
+largura = 22
+altura = 6
+velocidade_y = -380              # sai para cima...
+gravidade = 900                  # ...e cai em arco
+velocidade_max = 520
+alcance = 1600
+cor = [120, 84, 50]
+
+# Gárgula: dorme na parede (canto de cima do território) e mergulha em linha.
+[gargula]
+largura = 40
+altura = 34
+cor = [118, 120, 128]            # pedra
+cor_asa = [92, 94, 102]
+cor_olho = [255, 90, 60]
+tempo_aviso = 0.5                # acorda: olhos acesos e asas abertas
+velocidade_mergulho = 520
+velocidade_volta = 150           # volta devagar: a hora de acertar
