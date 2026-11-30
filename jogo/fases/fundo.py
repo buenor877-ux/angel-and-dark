@@ -273,6 +273,50 @@ class CamadaCopa(Camada):
         return _finalizar(pequena, esc)
 
 
+class CamadaCastelo(Camada):
+    """Silhueta de castelos ao longe (Fase 2, Parte 23): muralhas com ameias e torres
+    de telhado pontudo, desenhadas por código e repetidas na horizontal."""
+
+    def montar(self, geral: dict) -> pygame.Surface:
+        esc = self.cfg["escala"]
+        largura = self.cfg["largura"] // esc
+        altura = self.cfg["altura_faixa"] // esc
+        pequena = _imagem_vazia(largura, altura)
+        sorte = random.Random(self.cfg.get("semente", 1))
+        muralha = altura // 3  # altura da muralha
+        cor_telhado = self.cor_secundaria("cor_telhado", geral)
+
+        def ameias(x0: int, x1: int, topo: int) -> None:
+            for x in range(x0, x1, 4):  # dente, vão, dente...
+                pygame.draw.rect(pequena, self.cor, (x, topo - 2, 2, 2))
+
+        for dx in (-largura, 0, largura):  # emenda sem costura
+            pygame.draw.rect(pequena, self.cor, (dx, altura - muralha, largura, muralha))
+        x = 0
+        torres = []
+        while x < largura:
+            torres.append((x, sorte.randint(5, 9), sorte.randint(altura // 2, altura - 4)))
+            x += sorte.randint(30, 60)
+        for dx in (-largura, 0, largura):
+            ameias(dx, dx + largura, altura - muralha)
+            for tx, grossura, alto in torres:
+                x0 = tx + dx
+                topo = altura - alto
+                pygame.draw.rect(pequena, self.cor, (x0, topo, grossura, alto))
+                telhado = [
+                    (x0 - 1, topo),
+                    (x0 + grossura // 2, topo - grossura),
+                    (x0 + grossura, topo),
+                ]
+                pygame.draw.polygon(pequena, cor_telhado, telhado)
+                pygame.draw.rect(
+                    pequena,
+                    misturar(self.cor, (255, 236, 160), 0.5),
+                    (x0 + grossura // 2 - 1, topo + 4, 1, 2),
+                )
+        return _finalizar(pequena, esc)
+
+
 class CamadaParticulas:
     """Pontinhos de luz (pólen) flutuando devagar e piscando.
 
@@ -321,6 +365,7 @@ TIPOS = {
     "troncos": CamadaTroncos,
     "copa": CamadaCopa,
     "particulas": CamadaParticulas,
+    "castelo": CamadaCastelo,
 }
 
 

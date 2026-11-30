@@ -118,7 +118,7 @@ def test_concluir_a_fase_guarda_o_recorde_e_mostra_na_escolha(save, monkeypatch)
     assert r["orbes"] == 1 and r["mortes"] == 1 and r["total_orbes"] == 2 and r["tempo"] > 1
     c.desenhar(pygame.Surface((960, 540)))  # o resumo com tempo e mortes
     assert "Mortes 1" in c._linha_tempo()
-    escolha = CenaEscolha(jogo)
+    escolha = CenaEscolha(jogo, fase="01_floresta")  # sem isso, abre na Medieval (liberada)
     assert "1/2 orbes" in escolha.texto_recorde(Dark)
     assert "ainda não concluída" in escolha.texto_recorde(Angel)
 
