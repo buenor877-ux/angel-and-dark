@@ -63,6 +63,13 @@ class Dark(Personagem):
         self.rastro.append(self.rect.copy())
         self.rastro = self.rastro[-RASTRO * 2 :] if self.veloz else []
 
+    @property
+    def resistencia_vento(self) -> float:
+        """Como sombra, rente ao chão, o vento não o leva; correndo, quase não (Parte 21)."""
+        if self.sombra:
+            return 0.0
+        return self.poderes[0].get("resistencia_vento", 1.0) if self.veloz else 1.0
+
     def _virar_sombra(self, ligar: bool, solidos: list[pygame.Rect]) -> None:
         altura_sombra = self.poderes[1]["altura"]
         altura_normal = self.cfg["altura"]

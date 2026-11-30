@@ -27,3 +27,21 @@ tremor = 2                       # px que ele sacode enquanto treme
 gravidade_queda = 1400
 tempo_volta = 3.0                # depois de cair, volta ao lugar
 escurecer = [176, 140, 120]      # multiplica a cor do galho: mais escuro e marrom, parece podre
+
+# Rajadas de vento (Parte 21, Fase 2 Medieval, docs/09). A faixa e o lado do vento
+# são desenhados no Tiled (retângulo "vento" com a propriedade direcao).
+[vento]
+parado = 2.0                     # tempo sem vento...
+aviso = 1.0                      # ...e, no fim dele, as bandeiras já avisam o lado
+soprando = 2.0                   # tempo soprando
+forca_chao = 200                 # px/s de empurrão com o pé no chão (andar é 260)
+forca_ar = 320                   # no ar empurra mais: quem pula a favor vai longe
+nos_projeteis = 0.6              # flechas, sementes e a luz da Angel são levadas um pouco
+subida = 260                     # corrente de ar para cima (direcao = "cima")
+altura_mastro = 54
+cor_mastro = [96, 70, 48]
+cor_bandeira = [214, 60, 52]     # o vermelho das bandeiras da Kenney
+cor_risco = [236, 244, 250]
+cor_risco_sombra = [110, 130, 150]
+cor_folha = [120, 186, 72]
+cor_corrente = [140, 210, 255]   # o azul-claro da inteligência da Angel

@@ -109,9 +109,11 @@ class Personagem:
         plataformas: list[pygame.Rect],
         galhos: list[pygame.Rect] = (),
         cipos: list = (),
+        vento: tuple[float, float] = (0.0, 0.0),
     ) -> None:
         """`galhos`: plataformas de mão única (só seguram quem vem de cima).
-        `cipos`: cipós em que dá para agarrar."""
+        `cipos`: cipós em que dá para agarrar.
+        `vento`: o empurrão das rajadas (px/s), já somado pela cena (Parte 21)."""
         self.vida.atualizar(dt)
         self.energia.atualizar(dt)
         self._contar_animacao(dt)
@@ -129,6 +131,10 @@ class Personagem:
             if self.pode_pular:
                 self._pular(dt, comandos)
         self._aplicar_gravidade(dt)
+        self.vento_x = vento[0] * self.resistencia_vento
+        if vento[1] < 0:  # corrente de ar: sobe nela, devagar e sempre
+            self.vel_y = min(self.vel_y, vento[1])
+            self.no_chao = False
         self._mover_e_colidir(dt, plataformas, galhos)
         if self.no_chao:
             self.embalo = False
@@ -143,6 +149,11 @@ class Personagem:
 
     def usar_poderes(self, dt: float, comandos: Comandos, solidos: list[pygame.Rect]) -> None:
         """Liga e desliga os poderes de cenário. A classe base não tem nenhum."""
+
+    @property
+    def resistencia_vento(self) -> float:
+        """Quanto o vento leva este personagem (1 = tudo, 0 = nada). O Dark muda."""
+        return 1.0
 
     def _pode_usar(self, i: int) -> bool:
         return i < len(self.poderes) and self.recargas_poder[i] <= 0 and not self.vida.sem_controle
@@ -223,13 +234,14 @@ class Personagem:
         self, dt: float, plataformas: list[pygame.Rect], galhos: list[pygame.Rect] = ()
     ) -> None:
         # Move um eixo de cada vez: assim sabemos de que lado bateu.
-        self.x += self.vel_x * dt
+        empurrao = getattr(self, "vento_x", 0.0)  # o vento empurra junto (Parte 21)
+        self.x += (self.vel_x + empurrao) * dt
         self._sincronizar_rect()
         for p in plataformas:
             if self.rect.colliderect(p):
-                if self.vel_x > 0:
+                if self.vel_x + empurrao > 0:
                     self.rect.right = p.left
-                elif self.vel_x < 0:
+                elif self.vel_x + empurrao < 0:
                     self.rect.left = p.right
                 self.x = float(self.rect.x)
                 self.vel_x = 0.0

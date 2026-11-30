@@ -63,6 +63,11 @@ class Projetil:
         if self.rect.collidelist(solidos) != -1 or self.percorrido >= self.alcance:
             self.ativo = False
 
+    def soprar(self, vx: float, dt: float) -> None:
+        """O vento leva o projétil junto (Parte 21): flechas e sementes."""
+        self.x += vx * dt
+        self.rect.x = round(self.x)
+
     def acertou(self, rect: pygame.Rect) -> bool:
         """Encostou em `rect`? Se sim, o projétil some (acertou uma vez só)."""
         if self.ativo and self.rect.colliderect(rect):

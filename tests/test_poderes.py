@@ -279,8 +279,8 @@ class JogoFalso:
     def __init__(self):
         self.cfg = config.carregar("jogo")
 
-    def ir_para_escolha(self, ultimo=None):
+    def ir_para_escolha(self, ultimo=None, fase=None):
         pass
 
-    def iniciar_fase(self, classe):
+    def iniciar_fase(self, classe, fase=None):
         pass

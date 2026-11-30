@@ -17,10 +17,10 @@ class JogoFalso:
         self.cfg = config.carregar("jogo")
         self.pedidos = []
 
-    def iniciar_fase(self, classe):
+    def iniciar_fase(self, classe, fase=None):
         self.pedidos.append(("fase", classe))
 
-    def ir_para_escolha(self, ultimo=None):
+    def ir_para_escolha(self, ultimo=None, fase=None):
         self.pedidos.append(("escolha", ultimo))
 
     def sair(self):

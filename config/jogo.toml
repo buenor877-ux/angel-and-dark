@@ -27,6 +27,9 @@ margem_base = 0.85               # se passar disto para baixo, a câmera desce
 [mapa]
 escala = 2                       # blocos de 18 px do Tiled viram 36 px na tela
 fase_inicial = "01_floresta"
+# As fases na ordem (Parte 21). Uma fase libera quando a anterior é concluída
+# (com qualquer um dos dois). Fase sem mapa em assets/mapas/ ainda não aparece.
+fases = ["01_floresta", "02_medieval"]
 
 [hud]
 imagem = "assets/cenarios/01_floresta/kenney_tiles.png"

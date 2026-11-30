@@ -2,6 +2,9 @@
 
 Cada um num cartão: o sprite grande (o escolhido corre, o outro respira), o nome,
 uma frase sobre ele e os 4 poderes com as teclas. Esc volta para o título.
+
+Parte 21: em cima, a fase. Setas para cima e para baixo trocam entre as fases já
+liberadas (uma fase libera quando a anterior foi concluída, com qualquer um).
 """
 
 import pygame
@@ -9,6 +12,7 @@ import pygame
 from jogo.cenas.cena import Cena
 from jogo.cenas.cena_titulo import COR_ANGEL, COR_DARK, texto_com_contorno
 from jogo.cenas.vitrine import FundoAndando, Vitrine
+from jogo.fases.carregador_fases import PASTA_MAPAS
 from jogo.nucleo import config
 from jogo.nucleo.save import formatar_tempo
 from jogo.nucleo.som import som
@@ -19,18 +23,19 @@ from jogo.personagens.habilidades.efeitos import brilho
 OPCOES = [Angel, Dark]
 CORES = {Angel: COR_ANGEL, Dark: COR_DARK}
 
-AJUDA = "Setas/A D: escolher   Enter/Espaço: jogar   Esc: voltar"
+AJUDA = "Setas: escolher   Enter/Espaço: jogar   Esc: voltar"
 TECLAS_PODERES = ("J/Z", "K/X", "L/Shift", "S/Baixo")
 
 TECLAS_ESQUERDA = (pygame.K_LEFT, pygame.K_a)
 TECLAS_DIREITA = (pygame.K_RIGHT, pygame.K_d)
+TECLAS_FASE = {pygame.K_UP: -1, pygame.K_w: -1, pygame.K_DOWN: 1, pygame.K_s: 1}
 TECLAS_CONFIRMAR = (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE)
 
 LARGURA_CARTAO, ALTURA_CARTAO = 380, 420
 
 
 class CenaEscolha(Cena):
-    def __init__(self, jogo, selecionado: int = 0):
+    def __init__(self, jogo, selecionado: int = 0, fase: str | None = None):
         super().__init__(jogo)
         self.selecionado = selecionado
         self.cores = {k: tuple(v) for k, v in jogo.cfg["cores"].items()}
@@ -47,9 +52,33 @@ class CenaEscolha(Cena):
         )
         self.ajuda = texto_com_contorno(self.fonte, AJUDA, (220, 220, 230), borda=2)
         self.tempo = 0.0
-        self.fase = jogo.cfg["mapa"]["fase_inicial"]
-        self.nome_fase = config.carregar("fases").get(self.fase, {}).get("nome", self.fase)
-        som.musica(self.fase)  # a música da Floresta já no menu
+        self.nomes_fases = {k: v.get("nome", k) for k, v in config.carregar("fases").items()}
+        self.fases = self.fases_liberadas()
+        self.fase = fase if fase in self.fases else self.fases[-1]  # a mais nova liberada
+        som.musica(jogo.cfg["mapa"]["fase_inicial"])  # a música da Floresta já no menu
+
+    @property
+    def nome_fase(self) -> str:
+        return self.nomes_fases.get(self.fase, self.fase)
+
+    def fases_liberadas(self) -> list[str]:
+        """As fases que já dá para jogar: a 1ª sempre; cada outra, se a anterior foi concluída."""
+        mapa = self.jogo.cfg["mapa"]
+        todas = [
+            f
+            for f in mapa.get("fases", [mapa["fase_inicial"]])
+            if (PASTA_MAPAS / f"{f}.tmx").exists()
+        ]
+        save = getattr(self.jogo, "save", None)
+        liberadas = todas[:1]
+        for anterior, fase in zip(todas, todas[1:], strict=False):
+            concluida = save is not None and any(
+                save.recorde(anterior, c.chave) is not None for c in OPCOES
+            )
+            if not concluida:
+                break
+            liberadas.append(fase)
+        return liberadas
 
     @property
     def personagem_escolhido(self):
@@ -67,9 +96,13 @@ class CenaEscolha(Cena):
             elif e.key in TECLAS_DIREITA:
                 self.selecionado = (self.selecionado + 1) % len(OPCOES)
                 som.tocar("interface/mover")
+            elif e.key in TECLAS_FASE and len(self.fases) > 1:
+                i = (self.fases.index(self.fase) + TECLAS_FASE[e.key]) % len(self.fases)
+                self.fase = self.fases[i]
+                som.tocar("interface/mover")
             elif e.key in TECLAS_CONFIRMAR:
                 som.tocar("interface/confirmar")
-                self.jogo.iniciar_fase(self.personagem_escolhido)
+                self.jogo.iniciar_fase(self.personagem_escolhido, fase=self.fase)
                 return
             elif e.key == pygame.K_ESCAPE:
                 self.jogo.ir_para_titulo()
@@ -80,7 +113,12 @@ class CenaEscolha(Cena):
     def desenhar(self, tela: pygame.Surface) -> None:
         self.fundo.desenhar(tela)
         largura, altura = tela.get_size()
-        tela.blit(self.titulo, self.titulo.get_rect(center=(largura // 2, 46)))
+        tela.blit(self.titulo, self.titulo.get_rect(center=(largura // 2, 32)))
+        seta = "< {} >" if len(self.fases) > 1 else "{}"
+        fase = texto_com_contorno(
+            self.fonte, seta.format(f"Fase: {self.nome_fase}"), (255, 230, 150), borda=2
+        )
+        tela.blit(fase, fase.get_rect(center=(largura // 2, 64)))
         for i in range(len(OPCOES)):
             centro_x = largura // 2 + (i * 2 - 1) * (LARGURA_CARTAO // 2 + 20)
             self._desenhar_cartao(tela, i, centro_x)

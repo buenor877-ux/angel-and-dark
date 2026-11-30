@@ -94,6 +94,11 @@ class DisparoLuz(Golpe):
                 self.ativo = False
                 return
 
+    def soprar(self, vx: float, dt: float) -> None:
+        """O vento leva a luz junto (Parte 21)."""
+        self.x += vx * dt
+        self.rect.x = round(self.x)
+
     def desenhar(self, tela, camera) -> None:
         """Uma bola de luz com brilho em volta e um rastro de estrelinhas."""
         r = camera.na_tela(self.rect)
