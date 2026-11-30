@@ -10,6 +10,7 @@ from jogo.cenas.cena import Cena
 from jogo.cenas.cena_titulo import COR_ANGEL, COR_DARK, texto_com_contorno
 from jogo.cenas.vitrine import FundoAndando, Vitrine
 from jogo.nucleo import config
+from jogo.nucleo.save import formatar_tempo
 from jogo.nucleo.som import som
 from jogo.personagens.angel import Angel
 from jogo.personagens.dark import Dark
@@ -25,7 +26,7 @@ TECLAS_ESQUERDA = (pygame.K_LEFT, pygame.K_a)
 TECLAS_DIREITA = (pygame.K_RIGHT, pygame.K_d)
 TECLAS_CONFIRMAR = (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE)
 
-LARGURA_CARTAO, ALTURA_CARTAO = 380, 410
+LARGURA_CARTAO, ALTURA_CARTAO = 380, 420
 
 
 class CenaEscolha(Cena):
@@ -46,7 +47,9 @@ class CenaEscolha(Cena):
         )
         self.ajuda = texto_com_contorno(self.fonte, AJUDA, (220, 220, 230), borda=2)
         self.tempo = 0.0
-        som.musica(jogo.cfg["mapa"]["fase_inicial"])  # a música da Floresta já no menu
+        self.fase = jogo.cfg["mapa"]["fase_inicial"]
+        self.nome_fase = config.carregar("fases").get(self.fase, {}).get("nome", self.fase)
+        som.musica(self.fase)  # a música da Floresta já no menu
 
     @property
     def personagem_escolhido(self):
@@ -115,3 +118,18 @@ class CenaEscolha(Cena):
             tela.blit(tecla_img, tecla_img.get_rect(midright=(cartao.centerx - 10, y)))
             nome_img = self.fonte.render(nome_poder, True, (235, 235, 240))
             tela.blit(nome_img, nome_img.get_rect(midleft=(cartao.centerx + 4, y)))
+
+        # O recorde dele na fase (Parte 20).
+        linha = self.fonte.render(self.texto_recorde(classe), True, (190, 186, 206))
+        tela.blit(linha, linha.get_rect(center=(cartao.centerx, cartao.bottom - 22)))
+
+    def texto_recorde(self, classe) -> str:
+        save = getattr(self.jogo, "save", None)
+        r = save.recorde(self.fase, classe.chave) if save is not None else None
+        if r is None:
+            return f"{self.nome_fase}: ainda não concluída"
+        return (
+            f"{self.nome_fase}: {formatar_tempo(r['tempo'])}   "
+            f"{r['orbes']}/{r.get('total_orbes', '?')} orbes   "
+            f"{r['secretos']}/{r.get('total_secretos', '?')} secretos"
+        )

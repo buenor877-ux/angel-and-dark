@@ -13,6 +13,7 @@ from jogo.cenas.cena_escolha import OPCOES, CenaEscolha
 from jogo.cenas.cena_fase import CenaFase
 from jogo.cenas.cena_titulo import CenaTitulo
 from jogo.nucleo import config
+from jogo.nucleo.save import Save
 from jogo.nucleo.som import Tocador, som
 
 NO_NAVEGADOR = sys.platform == "emscripten"
@@ -23,6 +24,8 @@ class Jogo:
         Tocador.preparar()  # antes do pygame.init: o formato do som
         pygame.init()
         som.iniciar()
+        self.save = Save()  # recordes e opções (Parte 20)
+        self._aplicar_opcoes()
         self.cfg = config.carregar("jogo")
         janela = self.cfg["janela"]
         self.tela = pygame.display.set_mode((janela["largura"], janela["altura"]))
@@ -31,6 +34,15 @@ class Jogo:
         self.fps = janela["fps"]
         self.rodando = True
         self.cena = CenaTitulo(self)  # a primeira tela (Parte 18)
+
+    def _aplicar_opcoes(self) -> None:
+        """Volta os volumes e o "som ligado" do jeito que o jogador deixou da última vez."""
+        op = self.save.opcoes
+        som.definir_volumes(
+            op.get("volume_musica", som.volume_musica), op.get("volume_efeitos", som.volume_efeitos)
+        )
+        if op.get("som_ligado", True) != som.ligado:
+            som.alternar()
 
     # ---------- troca de cenas ----------
 
@@ -64,6 +76,7 @@ class Jogo:
                 self.rodando = False
             if any(e.type == pygame.KEYDOWN and e.key == pygame.K_m for e in eventos):
                 som.alternar()  # M liga e desliga o som, em qualquer tela
+                self.save.guardar_opcoes(som_ligado=som.ligado)
 
             self.cena.atualizar(dt, eventos)
             self.cena.desenhar(self.tela)

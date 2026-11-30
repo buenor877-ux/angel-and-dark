@@ -34,6 +34,7 @@ from jogo.interface.hud import Hud
 from jogo.interface.pausa import MenuPausa, Pedido
 from jogo.nucleo import config
 from jogo.nucleo.controles import ler_comandos
+from jogo.nucleo.save import formatar_tempo
 from jogo.nucleo.som import som
 
 TEMPO_MENSAGEM = 2.0  # segundos mostrando "Fase concluída!" ou "Game Over"
@@ -90,6 +91,8 @@ class CenaFase(Cena):
         self.nome_fase = nome_fase
         self.sons: list[str] = []  # os sons da própria cena (orbe, checkpoint...)
         self.pausa: MenuPausa | None = None  # aberto = o jogo está parado (Parte 19)
+        self.mortes = 0  # vidas perdidas nesta fase (para o recorde, Parte 20)
+        self.recordes_novos: list[str] = []  # o que bateu recorde ao concluir
         som.musica(nome_fase)
 
     def _criar_coletaveis(self) -> None:
@@ -123,6 +126,7 @@ class CenaFase(Cena):
         self.camera.centralizar(p.rect, p.olhando)
 
     def _perder_vida(self) -> None:
+        self.mortes += 1
         if self.personagem.vida.perder_vida():
             self.sons.append("personagens/perdeu_vida")
             self._colocar_personagem(self.fase.ponto_de_volta())
@@ -192,6 +196,7 @@ class CenaFase(Cena):
             self.estado = EstadoFase.CONCLUIDA
             som.musica(None)
             self.sons.append("interface/fase_concluida")
+            self._guardar_recorde()
         else:
             x_antes = self.camera.x
             self.camera.atualizar(dt, p.rect, p.olhando, p.no_chao)
@@ -211,9 +216,31 @@ class CenaFase(Cena):
             peca.sons.clear()
         som.tocar_todos(self.sons)
 
+    @property
+    def resultado(self) -> dict:
+        """Como foi a fase até agora (o que vai para o recorde)."""
+        return {
+            "orbes": self.placar.orbes_na_fase,
+            "secretos": self.placar.secretos,
+            "tempo": round(self.tempo, 1),
+            "mortes": self.mortes,
+            "total_orbes": self.placar.total_orbes,
+            "total_secretos": self.placar.total_secretos,
+        }
+
+    def _guardar_recorde(self) -> None:
+        save = getattr(self.jogo, "save", None)
+        if save is not None:
+            self.recordes_novos = save.registrar(
+                self.nome_fase, self.personagem.chave, self.resultado
+            )
+
     def _na_pausa(self, eventos: list[pygame.event.Event]) -> None:
         """Com a pausa aberta, nada da fase se mexe: só o menu responde."""
         pedido = self.pausa.atualizar(eventos)
+        save = getattr(self.jogo, "save", None)
+        if pedido is not None and save is not None:  # fechou: guarda os volumes
+            save.guardar_opcoes(volume_musica=som.volume_musica, volume_efeitos=som.volume_efeitos)
         if pedido == Pedido.CONTINUAR:
             self.pausa = None
         elif pedido == Pedido.TROCAR:
@@ -446,13 +473,22 @@ class CenaFase(Cena):
             centro = tela.get_rect().center
             tela.blit(imagem, imagem.get_rect(center=centro))
             if self.estado == EstadoFase.CONCLUIDA:  # o que foi achado nesta fase
-                resumo = self.fonte_resumo.render(
-                    self.placar.resumo, True, self.cores["texto_fase"], self.cores["caixa"]
-                )
-                tela.blit(
-                    resumo,
-                    resumo.get_rect(midtop=(centro[0], imagem.get_rect(center=centro).bottom + 12)),
-                )
+                y = imagem.get_rect(center=centro).bottom + 12
+                for linha in (self.placar.resumo, self._linha_tempo()):
+                    resumo = self.fonte_resumo.render(
+                        linha, True, self.cores["texto_fase"], self.cores["caixa"]
+                    )
+                    tela.blit(resumo, resumo.get_rect(midtop=(centro[0], y)))
+                    y += resumo.get_height() + 6
+
+    def _linha_tempo(self) -> str:
+        """ "Tempo 1:23 (recorde!)    Mortes 0" """
+        r = self.resultado
+        marca = {k: " (recorde!)" if k in self.recordes_novos else "" for k in ("tempo", "mortes")}
+        return (
+            f"Tempo {formatar_tempo(r['tempo'])}{marca['tempo']}"
+            f"    Mortes {r['mortes']}{marca['mortes']}"
+        )
 
     def _desenhar_parede_da_arena(self, tela: pygame.Surface) -> None:
         """A parede de espinhos roxos que fecha a arena (a corrupção da árvore)."""
