@@ -11,6 +11,7 @@ import pygame
 
 from jogo.cenas.cena_escolha import OPCOES, CenaEscolha
 from jogo.cenas.cena_fase import CenaFase
+from jogo.cenas.cena_titulo import CenaTitulo
 from jogo.nucleo import config
 from jogo.nucleo.som import Tocador, som
 
@@ -29,7 +30,7 @@ class Jogo:
         self.relogio = pygame.time.Clock()
         self.fps = janela["fps"]
         self.rodando = True
-        self.cena = CenaEscolha(self)
+        self.cena = CenaTitulo(self)  # a primeira tela (Parte 18)
 
     # ---------- troca de cenas ----------
 
@@ -40,6 +41,9 @@ class Jogo:
         """Volta à escolha, já marcando o último personagem usado."""
         indice = OPCOES.index(ultimo_personagem) if ultimo_personagem in OPCOES else 0
         self.cena = CenaEscolha(self, selecionado=indice)
+
+    def ir_para_titulo(self) -> None:
+        self.cena = CenaTitulo(self)
 
     def sair(self) -> None:
         # No navegador não existe "fechar o programa".
