@@ -21,6 +21,7 @@ import pygame
 from jogo import inimigos
 from jogo.cenario.cipo import Cipo
 from jogo.cenario.galho_podre import GalhoPodre
+from jogo.cenario.lava import Geiser, Lava
 from jogo.cenario.vento import Vento
 from jogo.cenas.cena import Cena
 from jogo.coletaveis.efeitos import Aviso, Estalo
@@ -115,10 +116,21 @@ class CenaFase(Cena):
         self.galhos_podres = [
             GalhoPodre(g.area.copy(), cfg["galho_podre"], g.imagem) for g in self.fase.galhos_podres
         ]
+        # Plataformas que afundam (Parte 27) são galhos podres com os tempos delas.
+        self.galhos_podres += [
+            GalhoPodre(g.area.copy(), cfg["plataforma_afunda"], g.imagem) for g in self.fase.afundam
+        ]
         self.ventos = [
             Vento(v.area, v.direcao, cfg["vento"], v.troca, v.atraso, v.oculto)
             for v in self.fase.ventos
         ]
+        self.lavas = [
+            Lava(v.area, cfg["lava"], v.atraso, v.rapida, v.fixa) for v in self.fase.lavas
+        ]
+        self.geiseres = [
+            Geiser(v.area, cfg["geiser"], v.atraso, v.quieto) for v in self.fase.geiseres
+        ]
+        self.ultimo_seguro = self.fase.inicio  # pés do último chão firme (a lava devolve para lá)
 
     # ---------- regras ----------
 
@@ -135,9 +147,16 @@ class CenaFase(Cena):
         if self.personagem.vida.perder_vida():
             self.sons.append("personagens/perdeu_vida")
             self._colocar_personagem(self.fase.ponto_de_volta())
+            self.ultimo_seguro = self.fase.ponto_de_volta()
             for inimigo in self.inimigos:  # voltam todos, até os derrotados
                 inimigo.reiniciar()
-            for peca in (*self.cipos, *self.galhos_podres, *self.ventos):
+            for peca in (
+                *self.cipos,
+                *self.galhos_podres,
+                *self.ventos,
+                *self.lavas,
+                *self.geiseres,
+            ):
                 peca.reiniciar()
             self.projeteis.clear()  # recomeça o trecho sem semente no ar
             self.golpes.clear()
@@ -194,6 +213,7 @@ class CenaFase(Cena):
         perigo = self.fase.perigo_tocado(p.rect)
         if perigo is not None:
             p.levar_dano(perigo.centerx)
+        self._fogo(p)
 
         if self.fase.caiu_para_fora(p.rect) or p.vida.sem_coracoes:
             self._perder_vida()
@@ -310,6 +330,36 @@ class CenaFase(Cena):
             if p.rect.colliderect(raiz):
                 p.levar_dano(raiz.centerx)
 
+    def _fogo(self, p) -> None:
+        """Lava e gêiser (Parte 27): a lava tira 1 coração e devolve ao último chão seguro;
+        a coluna do gêiser machuca como um espinho."""
+        for lava in self.lavas:
+            if lava.queima(p.rect):
+                p.levar_dano(lava.area.centerx)
+                self._voltar_ao_seguro(p)
+                return
+        for geiser in self.geiseres:
+            if geiser.queima(p.rect):
+                p.levar_dano(geiser.area.centerx)
+                return
+        if p.no_chao and not self._em_fogo_ou_instavel(p):
+            self.ultimo_seguro = p.rect.midbottom  # um chão firme, longe da lava
+
+    def _em_fogo_ou_instavel(self, p) -> bool:
+        """Não vale como chão seguro: dentro da área da lava ou do gêiser, ou numa plataforma
+        que afunda ou cai (ela pode não estar lá quando ele voltar)."""
+        zona = p.rect.inflate(24, 24)
+        if any(a.area.colliderect(zona) for a in (*self.lavas, *self.geiseres)):
+            return True
+        pe = pygame.Rect(p.rect.left, p.rect.bottom, p.rect.width, 3)
+        return any(g.rect.colliderect(pe) for g in self.galhos_podres)
+
+    def _voltar_ao_seguro(self, p) -> None:
+        p.rect.midbottom = self.ultimo_seguro
+        p.x, p.y = float(p.rect.x), float(p.rect.y)
+        p.vel_x = p.vel_y = 0.0
+        self.camera.centralizar(p.rect, p.olhando)
+
     def _vento_em(self, p) -> tuple[float, float]:
         """A soma do empurrão de todas as faixas de vento em que o personagem está."""
         vx = vy = 0.0
@@ -341,6 +391,8 @@ class CenaFase(Cena):
         p = self.personagem
         for vento in self.ventos:
             vento.atualizar(dt)
+        for fogo in (*self.lavas, *self.geiseres):
+            fogo.atualizar(dt)
         for cipo in self.cipos:
             if not cipo.segurado:  # o cipó segurado é movido pelo personagem
                 cipo.atualizar(dt)
@@ -465,6 +517,8 @@ class CenaFase(Cena):
             cipo.desenhar(tela, self.camera)
         for vento in self.ventos:
             vento.desenhar(tela, self.camera, self.tempo, visao)
+        for fogo in (*self.geiseres, *self.lavas):
+            fogo.desenhar(tela, self.camera, self.tempo)
         self._desenhar_coletaveis(tela)
         for inimigo in self.inimigos:
             inimigo.desenhar(tela, self.camera)
