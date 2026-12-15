@@ -35,6 +35,13 @@ Combinado com o mapa:
 - retângulo "vento" (Parte 21): uma faixa de vento. Propriedades: `direcao`
   ("direita", "esquerda" ou "cima" para uma corrente de ar), `troca` (muda de lado
   a cada rajada), `atraso` (segundos) e `oculto` (só a inteligência da Angel mostra);
+- retângulo "lava" (Parte 27): a lava que sobe e desce; é até onde ela chega no ponto
+  mais alto. Propriedades: `atraso` (segundos), `rapida` (o ritmo veloz da fuga) e
+  `fixa` (uma poça sempre cheia);
+- retângulo "geiser" (Parte 27): a coluna de fogo, do bico (embaixo) ao topo.
+  Propriedades: `atraso` e `quieto` (segundos parado);
+- camada de blocos com a propriedade `afunda` (Parte 27): plataformas de pedra que
+  tremem, afundam na lava e voltam, como o galho podre, mas mais devagar;
 - linha "cipo" de 2 pontas: a primeira é onde o cipó está preso (âncora), a
   segunda é a ponta dele quando está parado. O tamanho do cipó é essa distância.
 """
@@ -50,7 +57,9 @@ from jogo.fases.fase import (
     LugarChefe,
     LugarCipo,
     LugarGalhoPodre,
+    LugarGeiser,
     LugarInimigo,
+    LugarLava,
     LugarSecreto,
     LugarVento,
 )
@@ -89,6 +98,7 @@ def carregar(nome: str, escala: int) -> Fase:
     solidos = [[False] * mapa.width for _ in range(mapa.height)]
     galhos = [[False] * mapa.width for _ in range(mapa.height)]
     podres: dict[tuple[int, int], pygame.Surface] = {}  # (coluna, linha) → bloco
+    afundam: dict[tuple[int, int], pygame.Surface] = {}  # as plataformas que afundam
     perigos = []
     desenho = _camada_vazia(tamanho_mundo)
     desenho_frente = None
@@ -103,11 +113,12 @@ def carregar(nome: str, escala: int) -> Fase:
         e_solida = bool(props.get("solido", False))
         e_perigo = bool(props.get("perigo", False))
         altura_dano = float(props.get("altura_dano", 1.0))
-        if props.get("podre", False):
+        if props.get("podre", False) or props.get("afunda", False):
+            destino_podre = podres if props.get("podre", False) else afundam
             for x, y, gid in camada.iter_data():
                 imagem = gid and mapa.get_tile_image_by_gid(gid)
                 if imagem:
-                    podres[(x, y)] = pygame.transform.scale(imagem, (tam, tam))
+                    destino_podre[(x, y)] = pygame.transform.scale(imagem, (tam, tam))
             continue
         e_galho = bool(props.get("galho", False))
         e_oculto = bool(props.get("oculto", False))
@@ -147,6 +158,8 @@ def carregar(nome: str, escala: int) -> Fase:
     cipos = []
     chefe = arena = None
     ventos = []
+    lavas = []
+    geiseres = []
     for o in mapa.get_layer_by_name("objetos"):
         if o.name == "inicio":
             inicio = (round(o.x * escala), round(o.y * escala))
@@ -180,6 +193,26 @@ def carregar(nome: str, escala: int) -> Fase:
                     bool(props.get("oculto", False)),
                 )
             )
+        elif o.name == "lava":
+            props = o.properties
+            lavas.append(
+                LugarLava(
+                    _escalar(o, escala),
+                    float(props.get("atraso", 0.0)),
+                    bool(props.get("rapida", False)),
+                    bool(props.get("fixa", False)),
+                )
+            )
+        elif o.name == "geiser":
+            props = o.properties
+            quieto = props.get("quieto")
+            geiseres.append(
+                LugarGeiser(
+                    _escalar(o, escala),
+                    float(props.get("atraso", 0.0)),
+                    None if quieto is None else float(quieto),
+                )
+            )
         elif o.name == "cipo":
             (ax, ay), (px, py) = [(p.x * escala, p.y * escala) for p in o.points[:2]]
             comprimento = ((px - ax) ** 2 + (py - ay) ** 2) ** 0.5
@@ -192,8 +225,9 @@ def carregar(nome: str, escala: int) -> Fase:
     lugar_chefe = LugarChefe(chefe[0], chefe[1], arena) if chefe else None
     rects_galhos = juntar_blocos(galhos, tam)
     galhos_podres = juntar_podres(podres, tam)
+    plataformas_afundam = juntar_podres(afundam, tam)
     superficies = achar_superficies(solidos, tam, paredes) + rects_galhos
-    superficies += [g.area for g in galhos_podres]
+    superficies += [g.area for g in galhos_podres + plataformas_afundam]
     return Fase(
         largura=tamanho_mundo[0],
         altura=tamanho_mundo[1],
@@ -211,6 +245,9 @@ def carregar(nome: str, escala: int) -> Fase:
         desenho_oculto=desenho_oculto,
         chefe=lugar_chefe,
         ventos=ventos,
+        lavas=lavas,
+        geiseres=geiseres,
+        afundam=plataformas_afundam,
         galhos_podres=galhos_podres,
         cipos=cipos,
         desenho=desenho,

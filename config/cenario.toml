@@ -45,3 +45,46 @@ cor_risco = [236, 244, 250]
 cor_risco_sombra = [110, 130, 150]
 cor_folha = [120, 186, 72]
 cor_corrente = [140, 210, 255]   # o azul-claro da inteligência da Angel
+
+# Lava que sobe e desce (Parte 27, Fase 3 Vulcão, docs/10). O retângulo "lava" do Tiled é até
+# onde ela chega no ponto mais alto. Todo perigo avisa antes: ela borbulha antes de subir.
+[lava]
+baixa = 2.0                      # só a camada fina no chão
+aviso = 1.0                      # borbulhando: vai subir
+subindo = 3.0
+alta = 1.5
+descendo = 3.0
+altura_baixa = 18                # px de lava no chão quando está "baixa"
+margem_topo = 8                  # raspar a superfície não machuca
+margem_lado = 4
+cor = [226, 84, 28]
+cor_brilho = [255, 196, 70]
+cor_funda = [176, 46, 24]
+cor_aviso = [255, 236, 130]
+
+[lava.rapida]                    # a "fuga" da subida vertical (rapida = true no Tiled)
+baixa = 1.0
+aviso = 0.8
+subindo = 1.6
+alta = 1.0
+descendo = 2.0
+
+# Gêiser de fogo (Parte 27): quieto, o bico brilha (aviso) e jorra uma coluna de fogo.
+[geiser]
+quieto = 2.0
+aviso = 0.8
+jorrando = 1.0
+margem_topo = 6
+cor_fogo = [236, 104, 30]
+cor_brilho = [255, 214, 90]
+cor_aviso = [255, 190, 80]
+cor_pedra = [84, 70, 70]
+
+# Plataforma que afunda (Parte 27): como o galho podre, mas mais devagar e de pedra do vulcão.
+# É a camada de blocos com a propriedade `afunda` no Tiled.
+[plataforma_afunda]
+tempo_tremendo = 0.6             # o tremor é o aviso: dá para passar correndo
+tremor = 2
+gravidade_queda = 520            # afunda devagar na lava
+tempo_volta = 3.0
+escurecer = [200, 150, 130]

@@ -47,6 +47,35 @@ def _lugar_vento(dados: list) -> "LugarVento":
     return LugarVento(pygame.Rect(*dados[:4]), *dados[4:])
 
 
+@dataclass
+class LugarLava:
+    """Uma lava que sobe e desce (Parte 27): a área até onde ela chega e o ritmo."""
+
+    area: pygame.Rect
+    atraso: float = 0.0  # segundos até a primeira subida
+    rapida: bool = False  # o ritmo veloz da fuga
+    fixa: bool = False  # uma poça sempre cheia
+
+
+@dataclass
+class LugarGeiser:
+    """Um gêiser de fogo (Parte 27): a coluna (do bico ao topo) e o ritmo."""
+
+    area: pygame.Rect
+    atraso: float = 0.0
+    quieto: float | None = None  # tempo parado deste gêiser (None = o padrão do config)
+
+
+def _lugar_lava(dados: list) -> "LugarLava":
+    """[x, y, largura, altura, atraso?, rapida?, fixa?]."""
+    return LugarLava(pygame.Rect(*dados[:4]), *dados[4:])
+
+
+def _lugar_geiser(dados: list) -> "LugarGeiser":
+    """[x, y, largura, altura, atraso?, quieto?]."""
+    return LugarGeiser(pygame.Rect(*dados[:4]), *dados[4:])
+
+
 def _lugar_chefe(dados: list) -> "LugarChefe":
     """["arvore_ancia", [x, y, largura, altura], [arena x, y, largura, altura]]."""
     return LugarChefe(dados[0], pygame.Rect(*dados[1]), pygame.Rect(*dados[2]))
@@ -122,6 +151,9 @@ class Fase:
         desenho_oculto: pygame.Surface | None = None,
         chefe: LugarChefe | None = None,
         ventos: list[LugarVento] | None = None,
+        lavas: list[LugarLava] | None = None,
+        geiseres: list[LugarGeiser] | None = None,
+        afundam: list[LugarGalhoPodre] | None = None,
         desenho: pygame.Surface | None = None,
         desenho_frente: pygame.Surface | None = None,
         nome: str = "",
@@ -139,9 +171,17 @@ class Fase:
         self.desenho_oculto = desenho_oculto
         self.chefe = chefe  # sub-chefe da fase (Parte 13), ou None
         self.ventos = ventos or []  # faixas de vento (Parte 21)
+        self.lavas = lavas or []  # lava que sobe e desce (Parte 27)
+        self.geiseres = geiseres or []  # gêiseres de fogo (Parte 27)
+        self.afundam = afundam or []  # plataformas que afundam (Parte 27)
         # Superfícies = topos onde dá para pisar. Usadas para conferir o alcance.
         if superficies is None:
-            superficies = plataformas + self.galhos + [g.area for g in self.galhos_podres]
+            superficies = (
+                plataformas
+                + self.galhos
+                + [g.area for g in self.galhos_podres]
+                + [g.area for g in self.afundam]
+            )
         self.superficies = superficies
         self.perigos = perigos or []  # encostou, leva dano
         self.checkpoints = sorted(checkpoints or [], key=lambda c: c.rect.x)
@@ -180,6 +220,9 @@ class Fase:
             ocultos=[pygame.Rect(*o) for o in dados.get("ocultos", [])],
             chefe=_lugar_chefe(dados["chefe"]) if "chefe" in dados else None,
             ventos=[_lugar_vento(v) for v in dados.get("ventos", [])],
+            lavas=[_lugar_lava(v) for v in dados.get("lavas", [])],
+            geiseres=[_lugar_geiser(v) for v in dados.get("geiseres", [])],
+            afundam=[LugarGalhoPodre(pygame.Rect(*g)) for g in dados.get("afundam", [])],
         )
 
     @property
