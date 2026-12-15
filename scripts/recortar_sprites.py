@@ -124,6 +124,16 @@ QUADROS = {
         "acordando": [(654, 643, 168, 229)],
         "mergulhando": [(860, 607, 303, 256), (1200, 607, 312, 270)],
     },
+    # Parte 26: o General do Vento (docs/09, seção 6.2). Esta folha olha para a DIREITA.
+    "general_do_vento": {
+        "parado": [(66, 22, 207, 270), (308, 22, 208, 271)],
+        "recuando": [(558, 82, 234, 210)],
+        "investindo": [(824, 101, 389, 191), (1162, 106, 364, 186)],
+        "girando": [(134, 380, 269, 266), (475, 339, 292, 327)],
+        "pulo": [(808, 352, 273, 254)],
+        "cravando": [(1105, 413, 249, 253)],
+        "purificado": [(235, 678, 244, 294)],
+    },
     "arvore_ancia": {
         "corrompida": [(6, 80, 387, 511)],
         "sacudindo": [(402, 78, 376, 513)],  # alterna com o "corrompida" no jogo
@@ -158,6 +168,12 @@ FOLHAS = {
         "alturas": {"flecha": 9},
     },
     "gargula": {"fonte": "inimigos_medieval", "pasta": "inimigos", "referencia": ("dormindo", 40)},
+    "general_do_vento": {
+        "fonte": "general_do_vento",
+        "pasta": "inimigos",
+        "referencia": ("parado", 124),
+        "olhando": 1,  # a folha dele olha para a direita
+    },
     "arvore_ancia": {
         "fonte": "arvore_ancia",
         "pasta": "inimigos",

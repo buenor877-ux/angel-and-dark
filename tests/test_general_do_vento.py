@@ -253,3 +253,42 @@ def test_desenha_em_todos_os_momentos():
         g.desenhar(tela, Cam, i * DT)
     assert g.purificada
     assert EstadoFase.CONCLUIDA  # a fase usa o mesmo estado da Floresta
+
+
+# ---------- sprite (Parte 26) ----------
+
+
+class CameraFalsa:
+    x = y = 0
+
+    def na_tela(self, r):
+        return r.copy()
+
+
+def test_general_tem_sprite_e_desenha_em_todos_os_momentos():
+    tela = pygame.Surface((600, 400))
+    arena = pygame.Rect(-500, -500, 3000, 800)
+    momentos = [
+        {},
+        {"ataque": "investida", "fase_ataque": "aviso"},
+        {"ataque": "investida", "fase_ataque": "ataque"},
+        {"ataque": "rajada", "fase_ataque": "aviso"},
+        {"ataque": "rajada", "fase_ataque": "ataque"},
+        {"ataque": "pulo", "fase_ataque": "aviso"},
+        {"ataque": "pulo", "fase_ataque": "ataque"},
+        {"impacto": 0.2},
+        {"tempo_invulneravel": 0.1},
+        {"estado": EstadoChefe.PURIFICANDO, "tempo_estado": 1.0},
+        {"estado": EstadoChefe.PURIFICADA},
+    ]
+    for olhando in (-1, 1):
+        for momento in momentos:
+            g = GeneralDoVento(pygame.Rect(300, 292, 72, 108), CFG, arena)
+            assert g.folha is not None
+            g.estado = EstadoChefe.LUTANDO
+            g.olhando = olhando
+            for nome, valor in momento.items():
+                setattr(g, nome, valor)
+            anim, _ = g.animacao(0.3)
+            assert g.folha.tem(anim), momento
+            g.desenhar(tela, CameraFalsa(), 0.3)

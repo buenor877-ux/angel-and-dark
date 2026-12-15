@@ -13,8 +13,8 @@ Com metade da vida, a **2ª etapa**: avisa mais rápido, a rajada dura mais e tr
 de lado, e entra o **pulo com a lança**: o chão racha onde ele vai cair (como as
 raízes da Árvore), ele salta e crava a lança ali.
 
-Purificado: a armadura perde o roxo, o vento vira brisa. Desenhado por código até a
-arte chegar (o prompt está no docs/09).
+Purificado: a armadura perde o roxo, o vento vira brisa. Desenhado com a folha do
+ChatGPT (Parte 26); sem ela, por código (o prompt está no docs/09).
 """
 
 import math
@@ -22,6 +22,7 @@ import math
 import pygame
 
 from jogo.inimigos.chefes.arvore_ancia import EstadoChefe, chao_embaixo
+from jogo.personagens.sprites import folha
 
 
 def _misturar(a, b, p: float) -> tuple[int, int, int]:
@@ -38,6 +39,7 @@ class GeneralDoVento:
         self.arena = pygame.Rect(arena) if arena is not None else self.area.inflate(800, 0)
         self.vida_max = cfg["vida"]
         self.rect = self.area.copy()
+        self.folha = folha("general_do_vento", "inimigos")  # None: desenhado por código
         self.reiniciar()
 
     def reiniciar(self) -> None:
@@ -258,11 +260,74 @@ class GeneralDoVento:
             return min(1.0, self.tempo_estado / self.cfg["tempo_purificacao"])
         return 0.0
 
+    def animacao(self, tempo: float) -> tuple[str, int]:
+        """O quadro do sprite pelo que ele está fazendo."""
+        if self.impacto > 0:
+            return "cravando", 0
+        if self.ataque == "pulo" and self.fase_ataque == "ataque":
+            return "pulo", 0
+        if self.ataque == "investida":
+            if self.fase_ataque == "aviso":
+                return "recuando", 0
+            return "investindo", int(tempo * 14)
+        if self.ataque == "rajada":
+            return "girando", int(tempo * (14 if self.fase_ataque == "ataque" else 7))
+        return "parado", int(tempo * 2)
+
+    def _desenhar_sprite(self, tela: pygame.Surface, camera, tempo: float) -> None:
+        f = self.folha
+        p = self._purificacao()
+        r = camera.na_tela(self.rect)
+        if self.ataque == "investida" and self.fase_ataque == "aviso":  # recua tremendo
+            r = r.move(-self.olhando * 6 + round(math.sin(tempo * 50) * 2), 0)
+        if self.ataque == "pulo" and self.fase_ataque == "aviso":  # treme antes de pular
+            r = r.move(round(math.sin(tempo * 60) * 2), 0)
+        anim, i = self.animacao(tempo)
+        quadro = f.quadro(anim, i, self.olhando)
+        lugar = quadro.get_rect(midbottom=r.midbottom)
+        if p >= 1:
+            quadro = f.quadro("purificado", 0, self.olhando)
+            tela.blit(quadro, quadro.get_rect(midbottom=r.midbottom))
+        else:
+            tela.blit(quadro, lugar)
+            if p > 0:  # purificando: o cavaleiro de prata vai aparecendo por cima
+                limpo = f.quadro("purificado", 0, self.olhando)
+                limpo.set_alpha(round(255 * p))
+                tela.blit(limpo, limpo.get_rect(midbottom=r.midbottom))
+                limpo.set_alpha(None)
+        if self.fase_ataque == "aviso" and int(tempo * 14) % 2 == 0:  # vermelho = vou atacar
+            sil = f.silhueta(anim, i, self.olhando, tuple(self.cfg["cor_aviso"]))
+            sil.set_alpha(110)
+            tela.blit(sil, lugar)
+            sil.set_alpha(None)
+        if self.tempo_invulneravel > 0 and int(self.tempo_invulneravel * 30) % 2 == 0:
+            sil = f.silhueta(anim, i, self.olhando, (255, 255, 255))  # piscou: levou o golpe
+            sil.set_alpha(150)
+            tela.blit(sil, lugar)
+            sil.set_alpha(None)
+        self._desenhar_efeitos(tela, camera, tempo, r)
+
+    def _desenhar_efeitos(self, tela, camera, tempo: float, r: pygame.Rect) -> None:
+        """O que o sprite não desenha: a rajada, a onda do pulo e os brilhos da purificação."""
+        if self.ataque == "rajada" and self.fase_ataque == "ataque":
+            self._desenhar_rajada(tela, camera, tempo)
+        for onda in self.perigos():
+            pygame.draw.ellipse(tela, (230, 236, 250), camera.na_tela(onda), 3)
+        if self.estado == EstadoChefe.PURIFICANDO:
+            for i in range(6):
+                y = r.bottom - round((tempo * 110 + i * 30) % (r.height + 80))
+                pygame.draw.rect(
+                    tela, (230, 240, 255), (r.left + 6 + i * (r.width - 12) // 5, y, 4, 4)
+                )
+
     def desenhar(self, tela: pygame.Surface, camera, tempo: float) -> None:
         cfg = self.cfg
         p = self._purificacao()
         if self.ataque == "pulo" and self.fase_ataque == "aviso":  # o chão racha onde vai cair
             self._desenhar_racha(tela, camera, tempo)
+        if self.folha is not None:
+            self._desenhar_sprite(tela, camera, tempo)
+            return
         r = camera.na_tela(self.rect)
         if self.ataque == "investida" and self.fase_ataque == "aviso":  # recua tremendo
             r = r.move(-self.olhando * 6 + round(math.sin(tempo * 50) * 2), 0)
