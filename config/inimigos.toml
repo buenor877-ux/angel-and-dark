@@ -80,6 +80,7 @@ velocidade_queda_derrotada = 300 # pisada, cai reto até sumir
 # Cavaleiro com escudo: de frente, o golpe não pega. Pelas costas, depois do golpe
 # (escudo abaixado) ou com um pisão.
 [cavaleiro]
+quadros_por_segundo = { andando = 6, aviso = 8 }  # sprite (Parte 25)
 largura = 34
 altura = 46
 cor = [150, 154, 166]            # armadura cinza
@@ -96,6 +97,7 @@ tempo_brilho_escudo = 0.2
 
 # Arqueiro: parado no alto, flechas em arco com aviso (puxa o arco brilhando).
 [arqueiro]
+quadros_por_segundo = 2         # o arqueiro parado respirando (Parte 25)
 largura = 30
 altura = 44
 cor = [86, 120, 70]
@@ -118,10 +120,12 @@ cor = [120, 84, 50]
 
 # Gárgula: dorme na parede (canto de cima do território) e mergulha em linha.
 [gargula]
+quadros_por_segundo = 10        # asas batendo no mergulho (Parte 25)
 largura = 40
 altura = 34
 cor = [118, 120, 128]            # pedra
 cor_asa = [92, 94, 102]
+cor_aviso = [200, 70, 60]        # pisca vermelho acordando (o sprite usa; vermelho = "vou atacar")
 cor_olho = [255, 90, 60]
 tempo_aviso = 0.5                # acorda: olhos acesos e asas abertas
 velocidade_mergulho = 520

@@ -1,0 +1,9 @@
+# Gerado por scripts/recortar_sprites.py (de docs/conceitos/inimigos_medieval_sprites_v1.png).
+# Não edite à mão: rode o script de novo. Quadro = [x, y, largura, altura] na folha.
+imagem = "assets/imagens/inimigos/gargula.png"
+olhando = -1  # 1 = a folha olha para a direita, -1 = para a esquerda
+
+[quadros]
+dormindo = [[0, 0, 29, 40]]
+acordando = [[31, 0, 29, 39]]
+mergulhando = [[62, 0, 52, 44], [116, 0, 53, 46]]

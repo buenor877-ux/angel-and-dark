@@ -102,7 +102,22 @@ class Gargula(Inimigo):
     def avisando(self) -> bool:
         return self.estado == EstadoGargula.ACORDA
 
-    # ---------- desenho (por código, até a arte vir) ----------
+    # ---------- desenho ----------
+
+    def animacao(self) -> tuple[str, int]:
+        e = self.estado
+        if e == EstadoGargula.DORME:
+            return "dormindo", 0
+        if e == EstadoGargula.ACORDA:
+            return "acordando", 0
+        return "mergulhando", int(self.tempo_animacao * self.cfg["quadros_por_segundo"])
+
+    def onde_desenhar(self, quadro: pygame.Surface, rect: pygame.Rect) -> pygame.Rect:
+        if self.estado == EstadoGargula.DORME:  # grudada na parede: os pés no chão do corpo
+            return super().onde_desenhar(quadro, rect)
+        return quadro.get_rect(center=rect.center)  # voando: centrada no corpo
+
+    # (sem sprite, a gárgula é desenhada por código, abaixo)
 
     def cor_atual(self) -> tuple:
         if self.tempo_pedra > 0:

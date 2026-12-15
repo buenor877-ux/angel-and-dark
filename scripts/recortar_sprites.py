@@ -102,6 +102,28 @@ QUADROS = {
     "vespa": {
         "voando": [(325, 790, 200, 188), (644, 793, 191, 193), (971, 786, 189, 200)],
     },
+    # Parte 25: os inimigos da Fase 2 (docs/09, seção 6.1). A folha não trouxe o quadro
+    # de "soltando a flecha": o arqueiro usa o 2º quadro de "mirando".
+    "cavaleiro": {
+        "andando": [
+            (58, 51, 192, 219),
+            (322, 48, 190, 219),
+            (582, 48, 162, 222),
+            (839, 48, 142, 232),
+        ],
+        "aviso": [(1079, 18, 141, 266), (1332, 28, 152, 261)],
+        "golpe": [(18, 360, 220, 190), (278, 364, 234, 186)],
+    },
+    "arqueiro": {
+        "parado": [(602, 368, 153, 187), (834, 361, 149, 192)],
+        "mirando": [(1051, 360, 169, 192), (1301, 364, 171, 188)],
+        "flecha": [(75, 722, 173, 44)],
+    },
+    "gargula": {
+        "dormindo": [(420, 638, 168, 234)],
+        "acordando": [(654, 643, 168, 229)],
+        "mergulhando": [(860, 607, 303, 256), (1200, 607, 312, 270)],
+    },
     "arvore_ancia": {
         "corrompida": [(6, 80, 387, 511)],
         "sacudindo": [(402, 78, 376, 513)],  # alterna com o "corrompida" no jogo
@@ -128,6 +150,14 @@ FOLHAS = {
         "alturas": {"semente": 14},
     },
     "vespa": {"fonte": "inimigos", "pasta": "inimigos", "referencia": ("voando", 34)},
+    "cavaleiro": {"fonte": "inimigos_medieval", "pasta": "inimigos", "referencia": ("andando", 50)},
+    "arqueiro": {
+        "fonte": "inimigos_medieval",
+        "pasta": "inimigos",
+        "referencia": ("parado", 46),
+        "alturas": {"flecha": 9},
+    },
+    "gargula": {"fonte": "inimigos_medieval", "pasta": "inimigos", "referencia": ("dormindo", 40)},
     "arvore_ancia": {
         "fonte": "arvore_ancia",
         "pasta": "inimigos",

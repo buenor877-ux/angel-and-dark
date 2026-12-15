@@ -208,3 +208,42 @@ def test_todos_desenham_em_todos_os_estados():
         while not i.sumiu:
             i.atualizar(DT, [CHAO], LONGE)
             i.desenhar(tela, Cam)
+
+
+# ---------- sprites (Parte 25) ----------
+
+
+class CameraFalsa:
+    x = y = 0
+
+    def na_tela(self, r):
+        return r.copy()
+
+
+def test_inimigos_medievais_tem_sprite_e_desenham_em_todos_os_estados():
+    tela = pygame.Surface((400, 400))
+    estados = {
+        "cavaleiro": list(EstadoCavaleiro),
+        "arqueiro": list(EstadoArqueiro),
+        "gargula": list(EstadoGargula),
+    }
+    for tipo, lista in estados.items():
+        for estado in lista:
+            ini = inimigos.criar(tipo, pygame.Rect(0, 300, 400, 80))
+            assert ini.folha is not None, tipo
+            ini.estado = estado
+            ini.cronometro = 0.3
+            ini.tempo_animacao = 0.7
+            anim, i = ini.animacao()
+            assert ini.folha.tem(anim), (tipo, estado)
+            ini.desenhar(tela, CameraFalsa())  # a gárgula acordando pisca: precisa de cor_aviso
+
+
+def test_flecha_do_arqueiro_usa_o_sprite_e_vira_para_o_lado_do_tiro():
+    arq = inimigos.criar("arqueiro", pygame.Rect(0, 300, 400, 80))
+    arq.atirar(jogador(arq.rect.centerx + 300))
+    para_direita = arq.disparos[-1].imagem
+    arq.atirar(jogador(arq.rect.centerx - 300))
+    para_esquerda = arq.disparos[-1].imagem
+    assert para_direita.get_size() == arq.folha.quadro("flecha", 0, 1).get_size()
+    assert pygame.image.tobytes(para_direita, "RGB") != pygame.image.tobytes(para_esquerda, "RGB")

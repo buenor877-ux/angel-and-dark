@@ -86,7 +86,11 @@ class Arqueiro(Inimigo):
             gravidade=g,
             alcance=cfg["alcance"],
         )
-        flecha.imagem = desenhar_flecha(1 if vx >= 0 else -1, cfg)
+        direcao = 1 if vx >= 0 else -1
+        if self.folha is not None and self.folha.tem("flecha"):
+            flecha.imagem = self.folha.quadro("flecha", 0, direcao)
+        else:
+            flecha.imagem = desenhar_flecha(direcao, cfg)
         self.disparos.append(flecha)
         self.sons.append("inimigos/flecha")
 
@@ -94,7 +98,14 @@ class Arqueiro(Inimigo):
     def avisando(self) -> bool:
         return self.estado == EstadoArqueiro.MIRA
 
-    # ---------- desenho (por código, até a arte vir) ----------
+    # ---------- desenho ----------
+
+    def animacao(self) -> tuple[str, int]:
+        if self.estado == EstadoArqueiro.MIRA:  # puxa o arco: 1º quadro e depois o 2º
+            return "mirando", 0 if self.cronometro > self.cfg["tempo_aviso"] / 2 else 1
+        return "parado", int(self.tempo_animacao * self.cfg["quadros_por_segundo"])
+
+    # (sem sprite, o arqueiro é desenhado por código, abaixo)
 
     def cor_atual(self) -> tuple:
         if self.estado == EstadoArqueiro.MIRA and int(self.cronometro * 16) % 2 == 0:
