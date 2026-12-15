@@ -1,0 +1,9 @@
+# Gerado por scripts/recortar_sprites.py (de docs/conceitos/inimigos_medieval_sprites_v1.png).
+# Não edite à mão: rode o script de novo. Quadro = [x, y, largura, altura] na folha.
+imagem = "assets/imagens/inimigos/arqueiro.png"
+olhando = -1  # 1 = a folha olha para a direita, -1 = para a esquerda
+
+[quadros]
+parado = [[0, 0, 38, 46], [40, 0, 37, 47]]
+mirando = [[79, 0, 42, 47], [123, 0, 42, 46]]
+flecha = [[167, 0, 35, 9]]

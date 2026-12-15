@@ -99,7 +99,22 @@ class Cavaleiro(Inimigo):
     def avisando(self) -> bool:
         return self.estado == EstadoCavaleiro.PREPARA
 
-    # ---------- desenho (por código, até a arte vir) ----------
+    # ---------- desenho ----------
+
+    def animacao(self) -> tuple[str, int]:
+        t, q = self.tempo_animacao, self.cfg["quadros_por_segundo"]
+        e = self.estado
+        if e == EstadoCavaleiro.PREPARA:  # levanta a espada: 1º quadro e depois o 2º
+            return "aviso", 0 if self.cronometro > self.cfg["tempo_aviso"] / 2 else 1
+        if e == EstadoCavaleiro.GOLPE:
+            return "golpe", 0
+        if e == EstadoCavaleiro.ABERTO:  # escudo abaixado: a chance de acertar
+            return "golpe", 1
+        if abs(self.vel_x) > 1:
+            return "andando", int(t * q["andando"])
+        return "andando", 0
+
+    # (sem sprite, o cavaleiro é desenhado por código, abaixo)
 
     def cor_atual(self) -> tuple:
         if self.estado == EstadoCavaleiro.PREPARA:
