@@ -304,7 +304,8 @@ class CenaFase(Cena):
     @property
     def solidos(self) -> list[pygame.Rect]:
         parede = self.parede_da_arena
-        return self.fase.solidos + ([parede] if parede else [])
+        extra = self.chefe.solidos_extra() if hasattr(self.chefe, "solidos_extra") else []
+        return self.fase.solidos + ([parede] if parede else []) + extra
 
     def _enquadrar_arena(self, dt: float) -> None:
         """Durante a luta, a câmera mostra a arena inteira (o jogador vê a árvore e as raízes)."""
@@ -330,6 +331,12 @@ class CenaFase(Cena):
         for raiz in chefe.perigos():
             if p.rect.colliderect(raiz):
                 p.levar_dano(raiz.centerx)
+        if hasattr(chefe, "lava_queima") and chefe.lava_queima(p.rect):  # a Fênix (Parte 30)
+            p.levar_dano(arena.centerx)
+            x, y = chefe.ponto_seguro(p.rect, self.solidos)
+            p.rect.midbottom = (x, y)
+            p.x, p.y = float(p.rect.x), float(p.rect.y)
+            p.vel_x = p.vel_y = 0.0
 
     def _fogo(self, p) -> None:
         """Lava e gêiser (Parte 27): a lava tira 1 coração e devolve ao último chão seguro;

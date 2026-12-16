@@ -76,7 +76,11 @@ TIPOS_INIMIGO = {
     "golem_magma",
     "morcego_brasa",
 }
-TIPOS_CHEFE = {"arvore_ancia", "general_do_vento"}  # nomes de objeto que viram sub-chefe
+TIPOS_CHEFE = {
+    "arvore_ancia",
+    "general_do_vento",
+    "fenix_corrompida",
+}  # nomes de objeto que viram sub-chefe
 
 RAIZ = Path(__file__).resolve().parents[2]
 PASTA_MAPAS = RAIZ / "assets" / "mapas"
