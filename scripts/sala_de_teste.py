@@ -3,6 +3,7 @@
 Não faz parte do jogo: serve para sentir as mecânicas antes do mapa 03_vulcao existir.
     .venv/Scripts/python.exe scripts/sala_de_teste.py          (Angel)
     .venv/Scripts/python.exe scripts/sala_de_teste.py dark     (Dark)
+    .venv/Scripts/python.exe scripts/sala_de_teste.py fenix    (a luta com a Fênix, Parte 30)
 Se perder todas as vidas, o jogo volta para a Floresta (é o jogo normal).
 O fundo é o do Vulcão (Parte 28); a música ainda é nenhuma (vem depois).
 """
@@ -52,11 +53,29 @@ SALA = {
 }
 SALA["lavas"].append((2200, 560, 100, 160, 0.0, True))
 
+# A luta com a Fênix corrompida: um corredor de entrada e a arena (a boca da cratera).
+# O chão da arena NÃO é desenhado aqui: é da Fênix (some na etapa 2, quando a lava sobe).
+ARENA_FENIX = {
+    "tamanho": (1800, 720),
+    "inicio": (100, 680),
+    "chegada": (1400, 600, 80, 80),
+    "plataformas": [
+        (0, 680, 300, 40),
+        (450, 530, 150, 22),
+        (800, 470, 150, 22),
+        (1150, 530, 150, 22),
+        (640, 400, 130, 22),
+        (980, 400, 130, 22),
+    ],
+    "chefe": ["fenix_corrompida", [800, 300, 110, 70], [300, 250, 1200, 470]],
+}
+
 
 def main() -> None:
     classe = Dark if "dark" in [a.lower() for a in sys.argv[1:]] else Angel
     jogo = Jogo()
-    jogo.cena = CenaFase(jogo, classe, "03_vulcao", fase=Fase.de_dados(SALA))
+    sala = ARENA_FENIX if "fenix" in [a.lower() for a in sys.argv[1:]] else SALA
+    jogo.cena = CenaFase(jogo, classe, "03_vulcao", fase=Fase.de_dados(sala))
     asyncio.run(jogo.rodar())
 
 

@@ -78,3 +78,67 @@ altura = 220
 largura_onda = 150
 tempo_onda = 0.3
 tremor = 6
+
+# ---------------------------------------------------------------------------------
+# Fênix corrompida (Parte 30, Fase 3 Vulcão, docs/10). Onde ela fica e a arena são
+# desenhados no Tiled ("fenix_corrompida" e "arena"). O CHÃO da arena é dela (não vai no Tiled):
+# os últimos `altura_piso` px da arena. Na etapa 2 ele some, coberto pela lava.
+# ---------------------------------------------------------------------------------
+[fenix_corrompida]
+nome = "Fênix corrompida"
+vida = 28                        # a Árvore tem 20, o General 24
+tempo_invulneravel = 0.25
+pausa = [1.2, 0.8]               # descanso entre os ataques (etapa 1, etapa 2)
+tempo_purificacao = 3.0
+# A ordem dos ataques em cada etapa. Ao entrar na etapa 2, a "enchente" vem antes de tudo.
+ciclo = [["mergulho", "penas"], ["mergulho", "explosoes", "penas", "explosoes"]]
+altura_piso = 40                 # o chão da arena
+lava_fina = 18                   # a lava no começo da enchente (menor que o piso)
+lava_alta = 150                  # a lava cheia: só as plataformas sobram
+margem_lava = 8                  # raspar a superfície da lava não machuca
+cor_corpo = [168, 44, 36]
+cor_corpo_purificada = [250, 210, 110]
+cor_asa = [214, 96, 34]
+cor_asa_purificada = [255, 244, 210]
+cor_corrupcao = [120, 50, 150]
+cor_olho = [255, 60, 50]
+cor_aviso = [255, 236, 130]
+cor_fogo = [236, 104, 30]
+cor_brilho = [255, 214, 90]
+cor_lava = [226, 84, 28]
+cor_pedra = [52, 44, 54]         # o chão da arena
+cor_pedra_topo = [84, 72, 84]
+
+[fenix_corrompida.mergulho]
+aviso = [1.2, 0.8]               # sobe e brilha; a linha no chão mostra o alvo
+velocidade_subida = 420
+velocidade = [620, 820]          # mais rápida na etapa 2
+cansada = 0.8                    # fica no chão: a hora de acertar
+velocidade_volta = 320
+
+[fenix_corrompida.penas]
+aviso = [0.9, 0.6]               # abre as asas
+duracao = [1.6, 1.8]
+intervalo = [0.25, 0.18]
+por_rajada = 5                   # um leque de 5 ângulos, repetido
+leque = 55                       # graus para cada lado
+velocidade = 300
+gravidade = 420
+alcance = 1100
+largura = 16
+altura = 16
+cor = [236, 120, 40]
+velocidade_subida = 420
+
+[fenix_corrompida.explosoes]
+aviso = [0.9, 0.7]               # 3 marcas brilham no chão
+espaco = 120                     # distância entre as colunas
+largura = 56
+altura = 150
+duracao = 0.5
+tremor = 5
+
+[fenix_corrompida.enchente]
+aviso = [2.0, 2.0]               # a arena treme: corra para as plataformas
+subida = 1.6
+
