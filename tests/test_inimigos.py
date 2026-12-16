@@ -238,7 +238,8 @@ def floresta():
 
 
 def test_tipos_do_carregador_e_dos_inimigos_combinam():
-    assert carregador_fases.TIPOS_INIMIGO == set(inimigos.TIPOS)
+    # O golem pequeno só nasce da divisão do grande: não vai no Tiled (Parte 29).
+    assert carregador_fases.TIPOS_INIMIGO == set(inimigos.TIPOS) - {"golem_pequeno"}
 
 
 def javalis(fase):

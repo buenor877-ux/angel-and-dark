@@ -1,4 +1,4 @@
-"""Sala de teste do Vulcão (Parte 27): lava, gêiseres e plataformas que afundam.
+"""Sala de teste do Vulcão (Partes 27 e 29): lava, gêiseres, plataformas e inimigos.
 
 Não faz parte do jogo: serve para sentir as mecânicas antes do mapa 03_vulcao existir.
     .venv/Scripts/python.exe scripts/sala_de_teste.py          (Angel)
@@ -23,10 +23,28 @@ SALA = {
     "tamanho": (4300, 720),
     "inicio": (100, 640),
     "chegada": (4100, 540, 100, 100),
-    "plataformas": [(0, 640, 700, 80), (1300, 640, 900, 80), (2300, 640, 2000, 80)],
+    "plataformas": [
+        (0, 640, 700, 80),
+        (1300, 640, 900, 80),
+        (2300, 640, 1000, 80),
+        (3700, 640, 600, 80),
+    ],
     # Trecho 1 (x 700-1300): poça de lava com 3 plataformas que afundam.
-    "lavas": [(700, 440, 600, 280)],
-    "afundam": [(790, 580, 108, 36), (1000, 540, 108, 36), (1180, 580, 108, 36)],
+    "lavas": [(700, 440, 600, 280), (3300, 600, 400, 120, 0.0, False, True)],
+    "afundam": [
+        (790, 580, 108, 36),
+        (1000, 540, 108, 36),
+        (1180, 580, 108, 36),
+        (3390, 560, 108, 36),
+        (3520, 560, 108, 36),
+    ],
+    # Trecho 4 (x 2300-3300): um golem de magma (esquenta e soca; se divide) e um morcego de brasa.
+    # Trecho 5 (x 3300-3700): poça de lava com a salamandra, atravessada em plataformas que afundam.
+    "inimigos": [
+        ["golem_magma", 2400, 540, 400, 100],
+        ["morcego_brasa", 2850, 300, 440, 340],
+        ["salamandra", 3300, 440, 400, 160],
+    ],
     # Trecho 2 (x 1300-2200): dois gêiseres fora de fase, para passar entre um e outro.
     "geiseres": [(1600, 480, 44, 160), (1900, 480, 44, 160, 1.4)],
     # Trecho 3 (x 2200-2300): uma poça de lava rápida (a "fuga"), mais larga que o pulo.
