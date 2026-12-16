@@ -264,3 +264,26 @@ def test_lava_e_geiser_desenham_em_todos_os_estados():
 def test_fase_de_dados_aceita_so_a_area(dados):
     base = {"tamanho": (100, 100), "inicio": (0, 0), "chegada": (0, 0, 1, 1), "plataformas": []}
     Fase.de_dados({**base, **dados})
+
+
+# ---------- o fundo do vulcão (Parte 28) ----------
+
+
+def test_fundo_do_vulcao_monta_e_desenha_com_a_camera_andando():
+    from jogo.fases.fundo import CamadaImagem, Fundo
+
+    cfg = config.carregar("fases")["03_vulcao"]["fundo"]
+    fundo = Fundo(cfg, (960, 540), 180)
+    assert any(isinstance(c, CamadaImagem) for c in fundo.camadas)
+    tela = pygame.Surface((960, 540))
+
+    class Cam:
+        x = 0.0
+        y = 0.0
+
+    cam = Cam()
+    for x in (0, 700, 4000):  # a imagem espelhada emenda sem buraco em qualquer ponto
+        cam.x = x
+        fundo.atualizar(0.5)
+        fundo.desenhar(tela, cam)
+        assert tela.get_at((480, 300)) != (255, 0, 255)  # nunca sobra a cor-chave
