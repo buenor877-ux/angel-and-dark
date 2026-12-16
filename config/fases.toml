@@ -218,3 +218,40 @@ faixa_altura = [0.0, 1.0]
 subida = -22                     # negativo: cai em vez de subir
 balanco = 18
 semente = 6
+
+# ---------------------------------------------------------------------------------
+# Fase 3, Vulcão (Parte 28): o fundo é uma pintura do Leonardo (ChatGPT) mais brasas.
+# ---------------------------------------------------------------------------------
+[03_vulcao]
+nome = "Vulcão"
+
+[03_vulcao.fundo]
+cor_nevoa = [90, 20, 24]
+
+[03_vulcao.fundo.ceu]            # só aparece por baixo da pintura (que cobre a tela toda)
+cor_topo = [40, 8, 16]
+cor_horizonte = [150, 36, 24]
+faixas = 6
+altura = 0.62
+
+[[03_vulcao.fundo.camadas]]
+nome = "vulcão"
+tipo = "imagem"
+arquivo = "assets/cenarios/03_vulcao/fundo_vulcao_1.png"
+fator_x = 0.05
+fator_y = 0.0
+cor = [0, 0, 0]
+
+[[03_vulcao.fundo.camadas]]
+nome = "brasas"
+tipo = "particulas"
+fator_x = 0.5
+fator_y = 0.2
+cor = [255, 170, 60]
+tamanho = 3
+quantidade = 28
+subida = 22
+balanco = 16
+faixa_altura = [0.1, 1.0]
+semente = 7
+

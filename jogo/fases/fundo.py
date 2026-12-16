@@ -317,6 +317,31 @@ class CamadaCastelo(Camada):
         return _finalizar(pequena, esc)
 
 
+class CamadaImagem(Camada):
+    """Uma pintura pronta (Parte 28, o vulcão): ocupa a tela toda e anda devagar.
+
+    A imagem é espelhada e emendada com ela mesma, então a faixa se repete sem emenda
+    visível. É opaca (cobre o céu e as camadas de trás), por isso não usa o preenchimento.
+    """
+
+    ANCORA = "topo"
+    PREENCHER = False
+
+    def montar(self, geral: dict) -> pygame.Surface:
+        pintura = pygame.image.load(RAIZ / self.cfg["arquivo"]).convert()
+        pintura = pygame.transform.smoothscale(
+            pintura,
+            (
+                round(pintura.get_width() * self.altura_tela / pintura.get_height()),
+                self.altura_tela,
+            ),
+        )
+        par = _imagem_vazia(pintura.get_width() * 2, pintura.get_height())
+        par.blit(pintura, (0, 0))
+        par.blit(pygame.transform.flip(pintura, True, False), (pintura.get_width(), 0))
+        return par
+
+
 class CamadaParticulas:
     """Pontinhos de luz (pólen) flutuando devagar e piscando.
 
@@ -366,6 +391,7 @@ TIPOS = {
     "copa": CamadaCopa,
     "particulas": CamadaParticulas,
     "castelo": CamadaCastelo,
+    "imagem": CamadaImagem,
 }
 
 
