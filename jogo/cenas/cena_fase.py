@@ -148,6 +148,7 @@ class CenaFase(Cena):
             self.sons.append("personagens/perdeu_vida")
             self._colocar_personagem(self.fase.ponto_de_volta())
             self.ultimo_seguro = self.fase.ponto_de_volta()
+            self.inimigos = [i for i in self.inimigos if not i.nascido]  # os pedaços somem
             for inimigo in self.inimigos:  # voltam todos, até os derrotados
                 inimigo.reiniciar()
             for peca in (
@@ -412,18 +413,27 @@ class CenaFase(Cena):
         """Move os inimigos e resolve o contato: pisão derrota, encostar de lado machuca."""
         p = self.personagem
         cfg_geral = None
-        for inimigo in self.inimigos:
+        for inimigo in list(self.inimigos):
             inimigo.atualizar(dt, self.solidos, p.rect)
             self.projeteis.extend(inimigo.disparos)  # a cena passa a cuidar do que foi atirado
             inimigo.disparos.clear()
+            self._receber_nascidos(inimigo)
             if inimigo.foi_pisado(pes_antes, p.vel_y, p.rect):
                 inimigo.derrotar()
                 self.sons.append("inimigos/pisao")
                 cfg_geral = inimigo.cfg
+                self._receber_nascidos(inimigo)  # o golem pisado se divide
             elif inimigo.machuca(p.rect):
                 p.levar_dano(inimigo.rect.centerx)
         if cfg_geral is not None:  # pulinho uma vez só, mesmo pisando em dois
             p.quicar(cfg_geral["quique"])
+
+    def _receber_nascidos(self, inimigo) -> None:
+        """Os pedaços do golem (Parte 29) entram na fase como inimigos novos."""
+        for novo in inimigo.nascidos:
+            novo.nascido = True
+            self.inimigos.append(novo)
+        inimigo.nascidos.clear()
 
     def _golpes(self, dt: float) -> None:
         """Recolhe os ataques novos do personagem e move todos os que estão acontecendo."""

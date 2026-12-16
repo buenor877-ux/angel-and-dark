@@ -130,3 +130,83 @@ cor_olho = [255, 90, 60]
 tempo_aviso = 0.5                # acorda: olhos acesos e asas abertas
 velocidade_mergulho = 520
 velocidade_volta = 150           # volta devagar: a hora de acertar
+
+# ---------------------------------------------------------------------------------
+# Fase 3, Vulcão (Parte 29, docs/10). Desenhados por código até a arte chegar.
+# ---------------------------------------------------------------------------------
+
+# Salamandra: vive na lava. O FUNDO do território dela é a superfície da lava.
+# Escondida (bolhas) -> aviso (cabeça e olhos) -> salto em arco -> exposta, cansada.
+[salamandra]
+largura = 36
+altura = 26
+cor = [214, 78, 40]              # vermelha e laranja
+cor_olho = [255, 240, 120]
+cor_mancha = [255, 170, 70]
+cor_bolha = [255, 196, 70]
+cor_aviso = [255, 236, 130]      # o sprite pisca assim ao avisar
+tempo_escondida = 2.0            # debaixo da lava entre um salto e outro
+tempo_aviso = 0.6                # bolhas e olhos acesos
+tempo_exposta = 0.5              # cansada na borda: a hora de pisar
+distancia_visao = 360            # só salta se o jogador está até esta distância
+altura_salto = 150
+velocidade_x_max = 260
+gravidade = 1500
+
+# Golem de magma: esquenta e ergue o punho (aviso), depois soca o chão à frente.
+# Derrotado, se divide em 2 golens pequenos (`filhos`).
+[golem_magma]
+largura = 46
+altura = 54
+cor = [58, 52, 60]               # pedra preta
+cor_quente = [214, 70, 40]       # fica assim enquanto avisa e soca
+cor_rachadura = [255, 150, 50]
+cor_olho = [255, 220, 100]
+cor_aviso = [214, 70, 40]
+ataca = true
+filhos = 2
+velocidade = 40
+distancia_visao = 150
+tempo_aviso = 0.7
+tempo_soco = 0.3
+tempo_descanso = 0.9
+alcance_soco = 56
+altura_soco = 22
+
+# Os pedaços: metade do tamanho, mais rápidos, sem soco, não se dividem de novo.
+[golem_pequeno]
+largura = 24
+altura = 28
+cor = [70, 62, 72]
+cor_quente = [214, 70, 40]
+cor_rachadura = [255, 150, 50]
+cor_olho = [255, 220, 100]
+cor_aviso = [214, 70, 40]
+ataca = false
+filhos = 0
+velocidade = 95
+distancia_visao = 0
+tempo_aviso = 0.7
+tempo_soco = 0.3
+tempo_descanso = 0.9
+alcance_soco = 0
+altura_soco = 0
+
+# Morcego de brasa: zigue-zague no teto; passou embaixo, para e brilha (aviso) e mergulha.
+[morcego_brasa]
+largura = 28
+altura = 22
+cor = [54, 36, 52]               # corpo escuro
+cor_asa = [84, 48, 66]
+cor_olho = [255, 150, 50]
+cor_brilho = [255, 140, 40]      # o corpo pisca nesta cor ao avisar
+cor_aviso = [255, 140, 40]
+velocidade_x = 70
+velocidade_y = 40
+amplitude = 40                   # o zigue-zague desce até 40 px do teto
+distancia_visao = 120
+tempo_aviso = 0.5
+velocidade_mergulho = 480
+velocidade_volta = 140           # sobe devagar: a hora de acertar
+descanso = 1.5                   # depois de voltar, espera antes de mergulhar de novo
+

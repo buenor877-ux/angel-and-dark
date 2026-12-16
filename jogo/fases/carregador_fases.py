@@ -65,7 +65,17 @@ from jogo.fases.fase import (
 )
 
 # Nomes de objeto que viram inimigo (os 3 últimos são da Fase 2, Medieval).
-TIPOS_INIMIGO = {"javali", "planta", "vespa", "cavaleiro", "arqueiro", "gargula"}
+TIPOS_INIMIGO = {
+    "javali",
+    "planta",
+    "vespa",
+    "cavaleiro",
+    "arqueiro",
+    "gargula",
+    "salamandra",
+    "golem_magma",
+    "morcego_brasa",
+}
 TIPOS_CHEFE = {"arvore_ancia", "general_do_vento"}  # nomes de objeto que viram sub-chefe
 
 RAIZ = Path(__file__).resolve().parents[2]

@@ -25,6 +25,7 @@ def carregar_config(chave: str) -> dict:
 
 class Inimigo:
     chave = ""  # nome do bloco em config/inimigos.toml
+    nascido = False  # True: nasceu durante a fase (o pedaço de um golem), não veio do Tiled
 
     def __init__(self, cfg: dict, area: pygame.Rect, propriedades: dict | None = None):
         self.cfg = cfg
@@ -57,6 +58,8 @@ class Inimigo:
         # (assim a semente continua voando mesmo depois que a planta é derrotada).
         self.disparos: list = []
         self.sons: list[str] = []  # a cena recolhe e toca (Parte 16)
+        # Inimigos que acabaram de nascer deste (os pedaços do golem, Parte 29): a cena recolhe.
+        self.nascidos: list = []
         # Como ele caiu (Parte 12): None = pisão; senão, voou longe ou foi sugado.
         self.voo = None  # [vel_x, vel_y] do arremesso
         self.sugado_para = None  # (x, y) do centro do buraco negro
